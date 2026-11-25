@@ -54,7 +54,7 @@ import type { ReportData } from "@/types";
 export const Route = createFileRoute("/reports")({
   head: () => ({
     meta: [
-      { title: "Reports — LeadFinder Pro" },
+      { title: "Reports — ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Leads, outreach, deals won and team performance over time.",

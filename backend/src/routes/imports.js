@@ -7,6 +7,7 @@ import { MATCH_KEYS, keysFor } from "../models/leadKeys.js";
 import { deleteLeads } from "../services/crm.js";
 import { DEFAULT_MATCH_ON, existingMatcher, fileMatcher, matchLabel } from "../services/dedupe.js";
 import { grantAccess, isAdmin, requirePermission, visibleLeadIds } from "../services/access.js";
+import { normalizeWebsite } from "../services/website.js";
 
 const canImport = requirePermission("import", "Importing leads is turned off for your account.");
 
@@ -40,7 +41,7 @@ function cleanRow(raw, defaults) {
   const row = {};
   for (const f of TEXT_FIELDS) row[f] = str(raw?.[f], f === "notes" ? 5000 : 500);
   row.email = row.email.toLowerCase().replace(/^mailto:/, "");
-  if (row.website && !/^https?:\/\//i.test(row.website)) row.website = `https://${row.website}`;
+  row.website = normalizeWebsite(row.website) ?? "";
   row.tags = [...new Set([...parseTags(raw?.tags), ...defaults.tags])];
   row.stage = parseStage(raw?.stage) ?? defaults.stage;
   const priority = str(raw?.priority).toLowerCase();

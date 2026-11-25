@@ -50,7 +50,7 @@ export const Route = createFileRoute("/pipeline")({
   },
   head: () => ({
     meta: [
-      { title: "Pipeline — LeadFinder Pro" },
+      { title: "Pipeline — ClickMasters Lead Finder" },
       { name: "description", content: "Drag leads through your sales stages." },
     ],
   }),

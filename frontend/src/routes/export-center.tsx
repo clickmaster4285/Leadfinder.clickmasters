@@ -37,7 +37,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 export const Route = createFileRoute("/export-center")({
   head: () => ({
     meta: [
-      { title: "Export Center — LeadFinder Pro" },
+      { title: "Export Center — ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Export collected leads to CSV or Excel and review past exports.",

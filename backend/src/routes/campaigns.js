@@ -4,6 +4,7 @@ import { Campaign, Recipient, Suppression } from "../models/Campaign.js";
 import { Lead } from "../models/Lead.js";
 import { Sender } from "../models/Sender.js";
 import { renderEmail, resolveAudience, sendMail, smtpError, unknownFields } from "../services/email.js";
+import { isBlankBody } from "../services/emailHtml.js";
 import { recordReply } from "../services/replies.js";
 import { isAdmin, requirePermission, scoped } from "../services/access.js";
 
@@ -166,11 +167,11 @@ campaignsRouter.post("/:id/start", async (req, res) => {
   const sender = campaign.senderId ? await Sender.findById(campaign.senderId) : null;
   if (!sender) errors.senderId = "Choose a sender account.";
   if (!campaign.subject.trim()) errors.subject = "Enter a subject line.";
-  if (!campaign.body.trim()) errors.body = "Write the email body.";
+  if (isBlankBody(campaign.body)) errors.body = "Write the email body.";
   const unknown = unknownFields(campaign.subject, campaign.body, ...campaign.followUps.flatMap((f) => [f.subject, f.body]));
   if (unknown.length) errors.body = `Unknown merge field${unknown.length > 1 ? "s" : ""}: ${unknown.map((f) => `{{${f}}}`).join(", ")}`;
   campaign.followUps.forEach((f, i) => {
-    if (!f.body.trim()) errors[`followUp${i}`] = `Follow-up ${i + 1} has no message.`;
+    if (isBlankBody(f.body)) errors[`followUp${i}`] = `Follow-up ${i + 1} has no message.`;
   });
   if (Object.keys(errors).length) return res.status(400).json({ error: "The campaign isn't ready to send.", errors });
 

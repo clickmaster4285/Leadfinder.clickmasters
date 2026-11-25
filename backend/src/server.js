@@ -46,7 +46,10 @@ app.use(cors({ origin: config.corsOrigin.includes("*") ? true : config.corsOrigi
 // Imports send whole spreadsheets; everything else stays small.
 const jsonSmall = express.json({ limit: "1mb" });
 const jsonLarge = express.json({ limit: "30mb" });
-app.use((req, res, next) => (req.path.startsWith("/api/imports") ? jsonLarge : jsonSmall)(req, res, next));
+const jsonImage = express.json({ limit: "8mb" });
+app.use((req, res, next) =>
+  (req.path.startsWith("/api/imports") ? jsonLarge : req.path === "/api/templates/images" ? jsonImage : jsonSmall)(req, res, next),
+);
 app.use("/api", csrfGuard);
 app.use("/api", loadSession);
 

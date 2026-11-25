@@ -56,9 +56,9 @@ export const Route = createFileRoute("/find-leads")({
   },
   head: () => ({
     meta: [
-      { title: "Find Leads — LeadFinder Pro" },
+      { title: "Find Leads — ClickMasters Lead Finder" },
       { name: "description", content: "Configure and run a business lead search by niche, country, and city." },
-      { property: "og:title", content: "Find Leads — LeadFinder Pro" },
+      { property: "og:title", content: "Find Leads — ClickMasters Lead Finder" },
       { property: "og:description", content: "Configure and run a business lead search by niche, country, and city." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -88,6 +88,7 @@ function FindLeadsPage() {
   const invalidateData = useInvalidateData();
   const qc = useQueryClient();
 
+  const [listName, setListName] = useState("");
   const [niche, setNiche] = useState(search.niche ?? "");
   const [country, setCountry] = useState(search.country ?? settings.defaultCountry);
   const [city, setCity] = useState(search.city ?? "");
@@ -169,6 +170,10 @@ function FindLeadsPage() {
   }, [maxResults]);
 
   const citySuggestions = countryByName(country)?.cities ?? [];
+  // Matches the name the server gives a search when no list name is typed.
+  const autoListName = niche.trim() && country
+    ? `${niche.trim()} — ${country}${city.trim() ? ` (${city.trim()})` : ""}${websiteFilter === "without" ? " · no website" : ""}`
+    : "";
 
   function validate(): boolean {
     const next: Record<string, string> = {};
@@ -187,6 +192,7 @@ function FindLeadsPage() {
     setSubmitting(true);
     try {
       const started = await api.startSearch({
+        name: listName.trim(),
         niche: niche.trim(),
         country,
         city: city.trim() || null,
@@ -286,6 +292,7 @@ function FindLeadsPage() {
 
   function resetToForm() {
     setRun(null);
+    setListName("");
     void navigate({ to: "/find-leads", search: {} });
   }
 
@@ -319,6 +326,26 @@ function FindLeadsPage() {
             <CardDescription>All fields marked required must be filled before starting.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            {/* Lead list name */}
+            <div className="space-y-2">
+              <Label htmlFor="list-name">
+                Lead list name <span className="text-muted-foreground">(optional)</span>
+              </Label>
+              <Input
+                id="list-name"
+                placeholder={autoListName || "e.g. No website HMS leads"}
+                value={listName}
+                maxLength={120}
+                onChange={(e) => setListName(e.target.value)}
+                aria-invalid={!!errors["name"]}
+              />
+              <p className="text-xs text-muted-foreground">
+                Every lead this search finds is saved under this name. Open it later from the Lead list filter on All
+                Leads, or from Search History. Leave it empty to use the name shown.
+              </p>
+              {errors["name"] && <p className="text-xs text-destructive">{errors["name"]}</p>}
+            </div>
+
             {/* Niche */}
             <div className="space-y-2">
               <Label htmlFor="niche">

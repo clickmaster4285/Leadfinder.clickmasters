@@ -120,6 +120,8 @@ export function leadQueryString(query: LeadQuery & { all?: boolean }): string {
 }
 
 export interface NewSearchInput {
+  /** Optional lead list name; the server builds one from the niche and place when empty. */
+  name?: string;
   niche: string;
   country: string;
   city: string | null;

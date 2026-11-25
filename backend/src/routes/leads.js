@@ -12,6 +12,7 @@ import { Template } from "../models/Template.js";
 import { deleteLeads, logActivity, setStage } from "../services/crm.js";
 import { DEFAULT_MATCH_ON, findDuplicateGroups, mergeLeads } from "../services/dedupe.js";
 import { cancelEnrich, currentEnrichJob, startEnrich } from "../services/enrichRunner.js";
+import { normalizeWebsite } from "../services/website.js";
 
 export const leadsRouter = Router();
 
@@ -130,7 +131,7 @@ function applyFields(lead, body) {
   }
   for (const f of TEXT_FIELDS) if (f in body) lead[f] = String(body[f] ?? "").trim();
   for (const f of NULLABLE_FIELDS) if (f in body) lead[f] = String(body[f] ?? "").trim() || null;
-  if ("website" in body && lead.website && !/^https?:\/\//i.test(lead.website)) lead.website = `https://${lead.website}`;
+  if ("website" in body) lead.website = normalizeWebsite(lead.website);
   if ("tags" in body) lead.tags = cleanTags(body.tags);
   if ("whatsappStatus" in body) {
     if (["unknown", "yes", "no"].includes(body.whatsappStatus)) lead.whatsappStatus = body.whatsappStatus;
@@ -321,14 +322,14 @@ leadsRouter.post("/distribute", requireAdmin, async (req, res) => {
   res.json({ total: leads.length, plan: summary });
 });
 
-// Enrich: audit websites, find missing emails and socials, refresh Google ratings.
+// Enrich: audit websites, find missing emails, phone numbers and socials, refresh Google ratings.
 leadsRouter.get("/enrich", (_req, res) => res.json(currentEnrichJob()));
 
 leadsRouter.post("/enrich", async (req, res) => {
   const body = req.body ?? {};
   const ids = Array.isArray(body.ids) ? body.ids.filter((id) => mongoose.isValidObjectId(id)) : [];
   const filter = scoped(req.user, ids.length ? { _id: { $in: ids } } : leadFilter(queryOf(req, body.query ?? {})));
-  const leads = await Lead.find(filter, { website: 1, sourceUrl: 1, email: 1, rating: 1, audit: 1 }).limit(5000);
+  const leads = await Lead.find(filter, { website: 1, sourceUrl: 1, email: 1, phone: 1, rating: 1, audit: 1 }).limit(5000);
   try {
     res.status(201).json(
       startEnrich(

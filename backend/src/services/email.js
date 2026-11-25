@@ -7,6 +7,7 @@ import { leadFilter } from "../routes/leads.js";
 import { scoped } from "./access.js";
 import { logActivity } from "./crm.js";
 import { decryptSecret } from "./security.js";
+import { embedUploadedImages, escapeHtml, htmlToText, isHtmlBody, sanitizeHtml, styleEmailHtml } from "./emailHtml.js";
 
 /* ------------------------------- Templating ------------------------------ */
 
@@ -44,21 +45,37 @@ export function renderText(template, ctx) {
   );
 }
 
-const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
 /** Plain text -> simple HTML: paragraphs, line breaks and clickable links. */
 function textToHtml(text) {
   const linked = escapeHtml(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
-  const paragraphs = linked.split(/\n{2,}/).map((p) => `<p style="margin:0 0 1em">${p.replace(/\n/g, "<br>")}</p>`);
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222">${paragraphs.join("")}</div>`;
+  const paragraphs = linked.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`);
+  return paragraphs.join("");
 }
 
-/** Renders a campaign email for one lead. The sender's signature is appended unless {{signature}} is used. */
+/**
+ * Renders a campaign email for one lead. The sender's signature is appended unless {{signature}} is used.
+ * Bodies from the rich editor are HTML; older plain-text bodies are turned into simple HTML.
+ */
 export function renderEmail({ subject, body }, lead, sender) {
   const ctx = mergeContext(lead, sender);
-  let text = renderText(body, ctx).trim();
-  if (sender?.signature && !/\{\{\s*signature/.test(body ?? "")) text += `\n\n${sender.signature.trim()}`;
-  return { subject: renderText(subject, ctx).replace(/\s+/g, " ").trim(), text, html: textToHtml(text) };
+  const source = String(body ?? "");
+  const addSignature = sender?.signature && !/\{\{\s*signature/.test(source);
+  let html;
+  let text;
+  if (isHtmlBody(source)) {
+    // Lead details go into HTML, so they are escaped; a {{signature}} keeps its line breaks.
+    const htmlCtx = Object.fromEntries(
+      Object.entries(ctx).map(([k, v]) => [k, k === "signature" ? escapeHtml(v).replace(/\n/g, "<br>") : escapeHtml(v)]),
+    );
+    html = renderText(sanitizeHtml(source), htmlCtx).trim();
+    if (addSignature) html += textToHtml(sender.signature.trim());
+    text = htmlToText(html);
+  } else {
+    text = renderText(source, ctx).trim();
+    if (addSignature) text += "\n\n" + sender.signature.trim();
+    html = textToHtml(text);
+  }
+  return { subject: renderText(subject, ctx).replace(/\s+/g, " ").trim(), text, html: styleEmailHtml(html) };
 }
 
 /** Merge fields used in the text that aren't known (likely typos). */
@@ -101,13 +118,15 @@ export function forgetTransport(senderId) {
 /** `thread` = Message-IDs already sent to this person, so a follow-up lands in the same conversation. */
 export async function sendMail(sender, to, rendered, thread = []) {
   const replyTo = sender.replyTo || sender.fromEmail;
+  const { html, attachments } = embedUploadedImages(rendered.html);
   const info = await transportFor(sender).sendMail({
     from: { name: sender.fromName, address: sender.fromEmail },
     to,
     replyTo,
     subject: rendered.subject,
     text: rendered.text,
-    html: rendered.html,
+    html,
+    ...(attachments.length ? { attachments } : {}),
     headers: { "List-Unsubscribe": `<mailto:${replyTo}?subject=unsubscribe>` },
     ...(thread.length ? { inReplyTo: thread.at(-1), references: thread } : {}),
   });

@@ -65,7 +65,7 @@ export const Route = createFileRoute("/whatsapp")({
   }),
   head: () => ({
     meta: [
-      { title: "WhatsApp outreach — LeadFinder Pro" },
+      { title: "WhatsApp outreach — ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Send personalised WhatsApp messages to your leads, one click each.",

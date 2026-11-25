@@ -6,6 +6,7 @@ import { Search } from "../models/Search.js";
 import { User } from "../models/User.js";
 import { nextAutoAssignee } from "./distribute.js";
 import { notify, notifyAdmins } from "./notify.js";
+import { normalizeWebsite } from "./website.js";
 
 /** searchId -> { child, startedAt, cancelRequested } for scraper processes still alive. */
 const jobs = new Map();
@@ -113,7 +114,7 @@ async function saveLead(searchId, raw, job) {
     address: raw.address ?? null,
     phone: raw.phone ?? null,
     email: raw.email ?? null,
-    website: raw.website ?? null,
+    website: normalizeWebsite(raw.website),
     source: raw.source ?? "",
     sourceUrl: raw.sourceUrl ?? null,
     placeId: raw.placeId ?? null,

@@ -649,6 +649,7 @@ export interface EnrichJob {
   leads: number;
   updated: number;
   emailsFound: number;
+  phonesFound?: number;
   startedAt: string;
   finishedAt: string | null;
   startedBy: string;

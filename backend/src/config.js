@@ -31,6 +31,8 @@ export const config = {
   sessionDays: Number(process.env.SESSION_DAYS ?? 30),
   // Staff activity log retention.
   auditRetentionDays: Math.max(7, Number(process.env.AUDIT_RETENTION_DAYS ?? 180)),
+  // Files people upload, e.g. images in email templates.
+  uploadsDir: process.env.UPLOADS_DIR ? path.resolve(process.env.UPLOADS_DIR) : path.join(root, "uploads"),
   backup: {
     enabled: process.env.BACKUP_ENABLED !== "false",
     dir: process.env.BACKUP_DIR ? path.resolve(process.env.BACKUP_DIR) : path.join(root, "backups"),

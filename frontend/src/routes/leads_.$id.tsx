@@ -58,7 +58,7 @@ import type { Activity, ActivityType, Lead, LeadInput, LeadStage } from "@/types
 
 export const Route = createFileRoute("/leads_/$id")({
   head: () => ({
-    meta: [{ title: "Lead — LeadFinder Pro" }],
+    meta: [{ title: "Lead — ClickMasters Lead Finder" }],
   }),
   component: LeadPage,
 });

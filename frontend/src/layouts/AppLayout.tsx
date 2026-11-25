@@ -45,7 +45,7 @@ function Header() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { user, isAdmin } = useAuth();
   const signOut = useSignOut();
-  const title = PAGE_TITLES.find((t) => t.match(pathname))?.title ?? "LeadFinder Pro";
+  const title = PAGE_TITLES.find((t) => t.match(pathname))?.title ?? "ClickMasters Lead Finder";
   const initials = (user?.name ?? "?")
     .split(" ")
     .map((p) => p[0])

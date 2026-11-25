@@ -48,7 +48,7 @@ import type { Sender, SenderInput } from "@/types";
 export const Route = createFileRoute("/email-setup")({
   head: () => ({
     meta: [
-      { title: "Email setup — LeadFinder Pro" },
+      { title: "Email setup — ClickMasters Lead Finder" },
       { name: "description", content: "Sender accounts and the do-not-email list." },
     ],
   }),

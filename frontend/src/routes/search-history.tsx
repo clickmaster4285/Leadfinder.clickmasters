@@ -28,7 +28,7 @@ import type { SearchRecord, SearchStatus } from "@/types";
 export const Route = createFileRoute("/search-history")({
   head: () => ({
     meta: [
-      { title: "Search History — LeadFinder Pro" },
+      { title: "Search History — ClickMasters Lead Finder" },
       { name: "description", content: "Every lead search you have run, with live progress for running ones." },
     ],
   }),

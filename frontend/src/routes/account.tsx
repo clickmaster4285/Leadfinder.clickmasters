@@ -14,7 +14,7 @@ import { ApiError, api } from "@/lib/api";
 import { formatDate, relativeTime } from "@/utils/format";
 
 export const Route = createFileRoute("/account")({
-  head: () => ({ meta: [{ title: "My account — LeadFinder Pro" }] }),
+  head: () => ({ meta: [{ title: "My account — ClickMasters Lead Finder" }] }),
   component: AccountPage,
 });
 

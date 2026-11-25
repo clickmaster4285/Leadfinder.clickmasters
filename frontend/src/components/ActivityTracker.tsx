@@ -37,8 +37,8 @@ export function ActivityTracker() {
     const t = window.setTimeout(() => {
       const title =
         document.title
-          .replace(/\s*[—-]\s*LeadFinder Pro\s*$/, "")
-          .replace(/^LeadFinder Pro\s*[—-]\s*/, "") || pathname;
+          .replace(/\s*[—-]\s*ClickMasters Lead Finder\s*$/, "")
+          .replace(/^ClickMasters Lead Finder\s*[—-]\s*/, "") || pathname;
       queue.current.push({
         kind: "page",
         path: pathname,

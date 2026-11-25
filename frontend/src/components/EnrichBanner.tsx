@@ -38,7 +38,7 @@ export function EnrichBanner() {
           <Progress value={pct} className="h-1.5 max-w-sm" />
           <span className="text-xs text-muted-foreground">
             {formatNumber(job.done)} / {formatNumber(job.total)} · {formatNumber(job.updated)} leads
-            updated · {job.emailsFound} new emails
+            updated · {job.emailsFound} new emails · {job.phonesFound ?? 0} new phones
           </span>
         </div>
       </div>

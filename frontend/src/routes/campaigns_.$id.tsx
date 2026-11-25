@@ -66,7 +66,7 @@ import type { Campaign, CampaignAudience, CampaignOptions, CampaignRecipient } f
 import { RequirePermission } from "@/components/RequirePermission";
 
 export const Route = createFileRoute("/campaigns_/$id")({
-  head: () => ({ meta: [{ title: "Campaign — LeadFinder Pro" }] }),
+  head: () => ({ meta: [{ title: "Campaign — ClickMasters Lead Finder" }] }),
   component: () => (
     <RequirePermission permission="campaigns">
       <CampaignPage />

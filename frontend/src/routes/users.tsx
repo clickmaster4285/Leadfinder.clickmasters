@@ -60,7 +60,7 @@ import { relativeTime } from "@/utils/format";
 import type { Role, User } from "@/types";
 
 export const Route = createFileRoute("/users")({
-  head: () => ({ meta: [{ title: "Team — LeadFinder Pro" }] }),
+  head: () => ({ meta: [{ title: "Team — ClickMasters Lead Finder" }] }),
   component: () => (
     <AdminOnly>
       <UsersPage />

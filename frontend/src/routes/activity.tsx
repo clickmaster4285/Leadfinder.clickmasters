@@ -46,7 +46,7 @@ export const Route = createFileRoute("/activity")({
       ? (p["range"] as Range)
       : undefined,
   }),
-  head: () => ({ meta: [{ title: "Staff Activity — LeadFinder Pro" }] }),
+  head: () => ({ meta: [{ title: "Staff Activity — ClickMasters Lead Finder" }] }),
   component: () => (
     <AdminOnly>
       <ActivityPage />

@@ -20,7 +20,7 @@ import type { Task } from "@/types";
 export const Route = createFileRoute("/tasks")({
   head: () => ({
     meta: [
-      { title: "Tasks — LeadFinder Pro" },
+      { title: "Tasks — ClickMasters Lead Finder" },
       { name: "description", content: "Follow-ups due across all your leads." },
     ],
   }),

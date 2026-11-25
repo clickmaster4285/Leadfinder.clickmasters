@@ -1,8 +1,8 @@
-"""Enriches leads that are already saved: website audit + email + social links, and fresh Google
+"""Enriches leads that are already saved: website audit + missing email / phone + social links, and fresh Google
 rating / review count / status from each lead's Google profile.
 
 Usage: python enrich.py <path to JSON file>
-  {"leads": [{"id", "website", "sourceUrl", "wantEmail", "wantGoogle"}], "headless": true}
+  {"leads": [{"id", "website", "sourceUrl", "wantEmail", "wantPhone", "wantGoogle"}], "headless": true}
 
 Emits NDJSON on stdout ("result" per lead, plus "progress"/"status"); reads pause/resume/cancel on stdin.
 """
@@ -14,7 +14,8 @@ import random
 import sys
 import warnings
 
-from email_finder import inspect_site, make_client
+from contacts import gather_contacts
+from email_finder import BrowserFetcher, make_client
 from protocol import Control, emit, log
 
 CONCURRENCY = 6
@@ -22,18 +23,37 @@ CONCURRENCY = 6
 
 async def check_websites(leads: list[dict], control: Control, done: list[int], total: int) -> None:
     semaphore = asyncio.Semaphore(CONCURRENCY)
+    browser = BrowserFetcher()
     async with make_client() as http:
 
         async def one(lead: dict) -> None:
             async with semaphore:
                 if not await control.checkpoint():
                     return
-                site = await inspect_site(http, lead["website"], want_email=bool(lead.get("wantEmail")))
-                emit("result", id=lead["id"], email=site["email"], audit=site["audit"], socials=site["socials"])
+                found = await gather_contacts(
+                    http,
+                    lead["website"],
+                    want_email=bool(lead.get("wantEmail")),
+                    want_phone=bool(lead.get("wantPhone")),
+                    browser=browser,
+                )
+                emit(
+                    "result",
+                    id=lead["id"],
+                    email=found["email"],
+                    phone=found["phone"],
+                    audit=found["audit"],
+                    socials=found["socials"],
+                    # The real website named on the Facebook page that was listed as the website.
+                    realWebsite=found["website"],
+                )
                 done[0] += 1
                 emit("progress", done=done[0], total=total)
 
-        await asyncio.gather(*(one(l) for l in leads))
+        try:
+            await asyncio.gather(*(one(l) for l in leads))
+        finally:
+            await browser.close()
 
 
 async def check_google(leads: list[dict], control: Control, headless: bool, done: list[int], total: int) -> None:

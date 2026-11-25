@@ -69,7 +69,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 export const Route = createFileRoute("/import")({
   head: () => ({
     meta: [
-      { title: "Import leads — LeadFinder Pro" },
+      { title: "Import leads — ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Import leads from CSV or Excel without creating duplicates.",
@@ -344,7 +344,7 @@ function UploadStep({ busy, onFile }: { busy: boolean; onFile: (f: File) => void
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
           <p>
-            Files exported from LeadFinder, Google Sheets, Excel or other lead tools all work —
+            Files exported from Lead Finder, Google Sheets, Excel or other lead tools all work —
             you'll match the columns next.
           </p>
           <Button variant="outline" size="sm" onClick={downloadSample}>
@@ -433,7 +433,7 @@ function MapStep({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-6">LeadFinder field</TableHead>
+                  <TableHead className="pl-6">Lead Finder field</TableHead>
                   <TableHead>Column in your file</TableHead>
                   <TableHead className="hidden md:table-cell">Sample values</TableHead>
                 </TableRow>

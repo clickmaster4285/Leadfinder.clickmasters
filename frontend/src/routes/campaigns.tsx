@@ -32,7 +32,7 @@ import { RequirePermission } from "@/components/RequirePermission";
 export const Route = createFileRoute("/campaigns")({
   head: () => ({
     meta: [
-      { title: "Email campaigns — LeadFinder Pro" },
+      { title: "Email campaigns — ClickMasters Lead Finder" },
       { name: "description", content: "Send personalised outreach emails to your leads." },
     ],
   }),

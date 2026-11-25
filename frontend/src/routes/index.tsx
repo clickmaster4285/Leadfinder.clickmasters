@@ -49,12 +49,12 @@ import type { ChartPoint } from "@/types";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "LeadFinder Pro — Dashboard" },
+      { title: "ClickMasters Lead Finder — Dashboard" },
       {
         name: "description",
         content: "Overview of your business lead collection: totals, recent searches, and exports.",
       },
-      { property: "og:title", content: "LeadFinder Pro — Dashboard" },
+      { property: "og:title", content: "ClickMasters Lead Finder — Dashboard" },
       {
         property: "og:description",
         content: "Overview of your business lead collection: totals, recent searches, and exports.",

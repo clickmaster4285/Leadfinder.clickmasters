@@ -3,6 +3,7 @@ import { Search } from "./Search.js";
 import { phoneType } from "../services/phone.js";
 import { keysFor } from "./leadKeys.js";
 import { computeOpportunity } from "./opportunity.js";
+import { UNNORMALIZED_WEBSITE, normalizeWebsite } from "../services/website.js";
 
 export const BUSINESS_STATUSES = ["open", "closed_temporarily", "closed_permanently"];
 
@@ -163,6 +164,18 @@ export async function migrateLeads() {
       },
       { $set: { whatsappTemplateId: search.whatsappTemplateId } },
     );
+  }
+
+  // Websites -> one form: https://domain (no www, tracking parameters or #fragments).
+  const oldWebsites = await Lead.find({ website: UNNORMALIZED_WEBSITE }, { website: 1 });
+  const websiteFixes = oldWebsites
+    .map((l) => ({ l, website: normalizeWebsite(l.website) }))
+    .filter(({ l, website }) => website !== l.website);
+  if (websiteFixes.length) {
+    await Lead.bulkWrite(
+      websiteFixes.map(({ l, website }) => ({ updateOne: { filter: { _id: l._id }, update: { $set: { website } } } })),
+    );
+    await refreshKeys({ _id: { $in: websiteFixes.map(({ l }) => l._id) } });
   }
 
   // Long Maps URLs -> short, stable Google Business Profile links.

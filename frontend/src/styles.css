@@ -5,10 +5,10 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * LeadFinder Pro design system.
+ * ClickMasters Lead Finder design system.
  *
- * Professional SaaS look: dark navy sidebar, light cool-gray content area,
- * confident blue primary. All colors are semantic tokens in oklch.
+ * Emerald / teal look: deep teal sidebar, light mint-gray content area,
+ * emerald primary. All colors are semantic tokens in oklch.
  */
 
 @theme inline {
@@ -63,83 +63,83 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.977 0.004 250);
-  --foreground: oklch(0.21 0.03 262);
+  --background: oklch(0.978 0.006 170);
+  --foreground: oklch(0.21 0.03 180);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.03 262);
+  --card-foreground: oklch(0.21 0.03 180);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.03 262);
-  --primary: oklch(0.52 0.16 255);
-  --primary-foreground: oklch(0.985 0.003 250);
-  --secondary: oklch(0.945 0.008 255);
-  --secondary-foreground: oklch(0.3 0.04 262);
-  --muted: oklch(0.955 0.006 255);
-  --muted-foreground: oklch(0.52 0.025 258);
-  --accent: oklch(0.945 0.015 250);
-  --accent-foreground: oklch(0.3 0.05 262);
+  --popover-foreground: oklch(0.21 0.03 180);
+  --primary: oklch(0.52 0.12 165);
+  --primary-foreground: oklch(0.985 0.005 165);
+  --secondary: oklch(0.945 0.012 170);
+  --secondary-foreground: oklch(0.3 0.04 180);
+  --muted: oklch(0.955 0.008 170);
+  --muted-foreground: oklch(0.5 0.025 180);
+  --accent: oklch(0.94 0.025 165);
+  --accent-foreground: oklch(0.3 0.05 175);
   --destructive: oklch(0.577 0.215 27.3);
-  --destructive-foreground: oklch(0.985 0.003 250);
-  --success: oklch(0.58 0.14 156);
-  --success-foreground: oklch(0.985 0.003 250);
+  --destructive-foreground: oklch(0.985 0.005 165);
+  --success: oklch(0.58 0.14 150);
+  --success-foreground: oklch(0.985 0.005 165);
   --warning: oklch(0.75 0.14 75);
   --warning-foreground: oklch(0.25 0.05 75);
-  --border: oklch(0.912 0.009 255);
-  --input: oklch(0.912 0.009 255);
-  --ring: oklch(0.62 0.14 255);
-  --chart-1: oklch(0.52 0.16 255);
-  --chart-2: oklch(0.58 0.14 156);
+  --border: oklch(0.91 0.012 170);
+  --input: oklch(0.91 0.012 170);
+  --ring: oklch(0.62 0.12 165);
+  --chart-1: oklch(0.52 0.12 165);
+  --chart-2: oklch(0.55 0.16 255);
   --chart-3: oklch(0.75 0.14 75);
   --chart-4: oklch(0.6 0.13 300);
   --chart-5: oklch(0.62 0.15 25);
-  --sidebar: oklch(0.208 0.032 264);
-  --sidebar-foreground: oklch(0.93 0.008 255);
-  --sidebar-muted: oklch(0.66 0.02 260);
-  --sidebar-primary: oklch(0.62 0.17 255);
-  --sidebar-primary-foreground: oklch(0.985 0.003 250);
-  --sidebar-accent: oklch(0.275 0.04 264);
-  --sidebar-accent-foreground: oklch(0.985 0.003 250);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.62 0.17 255);
+  --sidebar: oklch(0.2 0.04 185);
+  --sidebar-foreground: oklch(0.93 0.015 170);
+  --sidebar-muted: oklch(0.68 0.03 175);
+  --sidebar-primary: oklch(0.76 0.15 162);
+  --sidebar-primary-foreground: oklch(0.2 0.04 180);
+  --sidebar-accent: oklch(0.28 0.05 185);
+  --sidebar-accent-foreground: oklch(0.985 0.005 165);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.76 0.15 162);
 }
 
 .dark {
-  --background: oklch(0.17 0.025 264);
-  --foreground: oklch(0.95 0.005 255);
-  --card: oklch(0.21 0.03 264);
-  --card-foreground: oklch(0.95 0.005 255);
-  --popover: oklch(0.21 0.03 264);
-  --popover-foreground: oklch(0.95 0.005 255);
-  --primary: oklch(0.65 0.16 255);
-  --primary-foreground: oklch(0.15 0.03 264);
-  --secondary: oklch(0.27 0.03 264);
-  --secondary-foreground: oklch(0.95 0.005 255);
-  --muted: oklch(0.27 0.03 264);
-  --muted-foreground: oklch(0.7 0.02 258);
-  --accent: oklch(0.27 0.035 264);
-  --accent-foreground: oklch(0.95 0.005 255);
+  --background: oklch(0.17 0.025 185);
+  --foreground: oklch(0.95 0.008 170);
+  --card: oklch(0.22 0.03 185);
+  --card-foreground: oklch(0.95 0.008 170);
+  --popover: oklch(0.22 0.03 185);
+  --popover-foreground: oklch(0.95 0.008 170);
+  --primary: oklch(0.7 0.14 162);
+  --primary-foreground: oklch(0.17 0.03 180);
+  --secondary: oklch(0.28 0.03 185);
+  --secondary-foreground: oklch(0.95 0.008 170);
+  --muted: oklch(0.28 0.03 185);
+  --muted-foreground: oklch(0.72 0.025 175);
+  --accent: oklch(0.29 0.04 180);
+  --accent-foreground: oklch(0.95 0.008 170);
   --destructive: oklch(0.65 0.19 25);
-  --destructive-foreground: oklch(0.98 0.003 250);
-  --success: oklch(0.66 0.14 156);
-  --success-foreground: oklch(0.17 0.03 264);
+  --destructive-foreground: oklch(0.98 0.005 165);
+  --success: oklch(0.66 0.14 150);
+  --success-foreground: oklch(0.17 0.03 180);
   --warning: oklch(0.78 0.14 75);
   --warning-foreground: oklch(0.25 0.05 75);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.6 0.14 255);
-  --chart-1: oklch(0.65 0.16 255); /* chart steps validated for CVD + contrast on the dark card */
-  --chart-2: oklch(0.62 0.14 156);
+  --ring: oklch(0.65 0.13 165);
+  --chart-1: oklch(0.7 0.14 162);
+  --chart-2: oklch(0.65 0.16 255);
   --chart-3: oklch(0.66 0.14 75);
   --chart-4: oklch(0.6 0.13 300);
   --chart-5: oklch(0.7 0.15 25);
-  --sidebar: oklch(0.17 0.03 264);
-  --sidebar-foreground: oklch(0.93 0.008 255);
-  --sidebar-muted: oklch(0.66 0.02 260);
-  --sidebar-primary: oklch(0.62 0.17 255);
-  --sidebar-primary-foreground: oklch(0.985 0.003 250);
-  --sidebar-accent: oklch(0.25 0.04 264);
-  --sidebar-accent-foreground: oklch(0.985 0.003 250);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.62 0.17 255);
+  --sidebar: oklch(0.15 0.03 188);
+  --sidebar-foreground: oklch(0.93 0.015 170);
+  --sidebar-muted: oklch(0.68 0.03 175);
+  --sidebar-primary: oklch(0.76 0.15 162);
+  --sidebar-primary-foreground: oklch(0.2 0.04 180);
+  --sidebar-accent: oklch(0.24 0.045 185);
+  --sidebar-accent-foreground: oklch(0.985 0.005 165);
+  --sidebar-border: oklch(1 0 0 / 9%);
+  --sidebar-ring: oklch(0.76 0.15 162);
 }
 
 @layer base {
@@ -165,8 +165,8 @@
 
 @utility card-shadow {
   box-shadow:
-    0 1px 2px oklch(0.21 0.03 262 / 0.05),
-    0 4px 16px oklch(0.21 0.03 262 / 0.05);
+    0 1px 2px oklch(0.21 0.03 180 / 0.05),
+    0 4px 16px oklch(0.21 0.03 180 / 0.05);
 }
 
 @utility scroll-thin {

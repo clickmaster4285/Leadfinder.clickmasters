@@ -72,7 +72,7 @@ function MessagePreview({ body }: { body: string }) {
 export const Route = createFileRoute("/templates")({
   head: () => ({
     meta: [
-      { title: "Templates — LeadFinder Pro" },
+      { title: "Templates — ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Reusable email and WhatsApp messages with personal merge fields.",

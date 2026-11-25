@@ -5,9 +5,10 @@ import path from "node:path";
 import readline from "node:readline";
 import { config } from "../config.js";
 import { Lead, refreshKeys, refreshScores } from "../models/Lead.js";
+import { isSocialWebsite, normalizeWebsite } from "./website.js";
 
 /**
- * Runs scraper/enrich.py for saved leads: website audit + missing email + social links, and fresh
+ * Runs scraper/enrich.py for saved leads: website audit + missing email / phone + social links, and fresh
  * Google rating / reviews / status. One job at a time; progress is kept in memory.
  */
 let job = null;
@@ -22,6 +23,7 @@ const publicJob = () =>
     leads: job.leadCount,
     updated: job.updated.size,
     emailsFound: job.emailsFound,
+    phonesFound: job.phonesFound,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     startedBy: job.startedBy,
@@ -40,7 +42,16 @@ async function applyResult(r) {
     set.email = r.email;
     job.emailsFound++;
   }
-  if (r.website && !lead.website) set.website = r.website;
+  if (r.phone && !lead.phone) {
+    set.phone = r.phone;
+    job.phonesFound++;
+  }
+  // A real website (from the Facebook page that was listed as the website, or from the Google
+  // profile) replaces a missing website or a social page; the social page stays under socials.
+  const realWebsite = r.realWebsite || r.website;
+  if (realWebsite && (!lead.website || isSocialWebsite(lead.website)) && !isSocialWebsite(realWebsite)) {
+    set.website = normalizeWebsite(realWebsite);
+  }
   for (const f of ["rating", "reviewCount", "businessStatus", "lat", "lng"]) if (r[f] != null) set[f] = r[f];
   for (const [network, url] of Object.entries(r.socials ?? {})) set[`socials.${network}`] = url;
   if (!Object.keys(set).length) return;
@@ -57,8 +68,11 @@ export function startEnrich(leads, options, startedBy) {
   const items = leads
     .map((l) => ({
       id: String(l._id),
-      website: options.website && l.website && !(options.onlyMissing && l.audit) ? l.website : null,
+      // "Only missing" skips audited sites, unless the lead still lacks an email or phone to look for.
+      website:
+        options.website && l.website && !(options.onlyMissing && l.audit && l.email && l.phone) ? l.website : null,
       wantEmail: !l.email,
+      wantPhone: !l.phone,
       sourceUrl: options.google && l.sourceUrl && !(options.onlyMissing && l.rating != null) ? l.sourceUrl : null,
       wantGoogle: options.google,
     }))
@@ -87,6 +101,7 @@ export function startEnrich(leads, options, startedBy) {
     leadCount: items.length,
     updated: new Set(),
     emailsFound: 0,
+    phonesFound: 0,
     startedAt: new Date(),
     finishedAt: null,
     startedBy,
@@ -123,7 +138,7 @@ export function startEnrich(leads, options, startedBy) {
       if (ids.length) await Promise.all([refreshScores({ _id: { $in: ids } }), refreshKeys({ _id: { $in: ids } })]);
       current.status = current.cancelled ? "cancelled" : code === 0 ? "completed" : "failed";
       current.finishedAt = new Date();
-      if (current.status === "completed") current.statusText = `Done — ${ids.length} leads updated, ${current.emailsFound} new emails.`;
+      if (current.status === "completed") current.statusText = `Done — ${ids.length} leads updated, ${current.emailsFound} new emails, ${current.phonesFound} new phone numbers.`;
       if (current.status === "failed") current.statusText = current.error ?? `Stopped with code ${code}`;
       fs.rmSync(file, { force: true });
     });

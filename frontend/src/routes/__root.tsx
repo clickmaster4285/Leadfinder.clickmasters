@@ -81,16 +81,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "LeadFinder Pro" },
+      { title: "ClickMasters Lead Finder" },
       {
         name: "description",
         content: "Find, collect, and export business leads with contact information.",
       },
-      { name: "author", content: "LeadFinder Pro" },
-      { name: "theme-color", content: "#1467c2" },
-      { name: "application-name", content: "LeadFinder Pro" },
-      { name: "apple-mobile-web-app-title", content: "LeadFinder Pro" },
-      { property: "og:title", content: "LeadFinder Pro" },
+      { name: "author", content: "ClickMasters Lead Finder" },
+      { name: "theme-color", content: "#0e7c66" },
+      { name: "application-name", content: "ClickMasters Lead Finder" },
+      { name: "apple-mobile-web-app-title", content: "ClickMasters Lead Finder" },
+      { property: "og:title", content: "ClickMasters Lead Finder" },
       {
         property: "og:description",
         content: "Find, collect, and export business leads with contact information.",

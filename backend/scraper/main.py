@@ -11,7 +11,8 @@ import sys
 import warnings
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from email_finder import inspect_site, make_client
+from contacts import gather_contacts
+from email_finder import BrowserFetcher, make_client
 from protocol import Control, emit, log
 from sources import google_maps, google_places
 
@@ -41,12 +42,27 @@ def guess_city(address: str | None, searched_city: str | None) -> str:
 
 
 def clean_url(url: str | None) -> str | None:
-    """Drops utm_* tracking parameters that Google appends to listing websites."""
+    """https://domain form (no www), without the utm_* parameters Google appends to listing websites.
+
+    Mirrors normalizeWebsite in backend/src/services/website.js.
+    """
     if not url:
         return None
+    url = url.strip()
+    if "://" not in url:
+        url = "https://" + url.lstrip("/")
     parsed = urlparse(url)
-    query = [(k, v) for k, v in parse_qsl(parsed.query) if not k.lower().startswith("utm_")]
-    return urlunparse(parsed._replace(query=urlencode(query)))
+    if parsed.scheme not in ("http", "https"):
+        return url
+    host = parsed.netloc.lower()
+    host = host[4:] if host.startswith("www.") else host
+    host = re.sub(r":(80|443)$", "", host)
+    query = [
+        (k, v) for k, v in parse_qsl(parsed.query)
+        if not re.match(r"utm_|fbclid$|gclid$|mibextid$", k, re.IGNORECASE)
+    ]
+    path = "" if parsed.path == "/" and not query else parsed.path
+    return urlunparse(parsed._replace(scheme="https", netloc=host, path=path, query=urlencode(query), fragment=""))
 
 
 PLACE_ID_RE = re.compile(r"!19s(ChIJ[\w-]+)")
@@ -88,18 +104,33 @@ async def run(params: dict, control: Control) -> None:
     emitted = 0
     semaphore = asyncio.Semaphore(ENRICH_CONCURRENCY)
     pending: set[asyncio.Task] = set()
+    # Opened only if a site blocks plain requests or needs JavaScript to show its contact details.
+    browser = BrowserFetcher()
 
     async with make_client() as http:
 
         async def finish_lead(place: dict) -> None:
             nonlocal emitted
             email, audit, socials = None, None, None
-            # Every website gets a quick audit; the email hunt only runs when emails were requested.
-            if place.get("website"):
+            phone = place.get("phone") if "phone" in contact_types else None
+            website = place.get("website")
+            # Every website gets a quick audit. When emails or phone numbers were requested and the
+            # listing doesn't have them, the website and its contact pages are searched, then its
+            # Facebook page. A Facebook page listed as the website is read directly, and the real
+            # website it names (if any) becomes the lead's website.
+            if website:
                 async with semaphore:
                     if not control.cancelled:
-                        site = await inspect_site(http, place["website"], want_email="email" in contact_types)
-                        email, audit, socials = site["email"], site["audit"], site["socials"]
+                        found = await gather_contacts(
+                            http,
+                            website,
+                            want_email="email" in contact_types,
+                            want_phone="phone" in contact_types and not phone,
+                            browser=browser,
+                        )
+                        email, audit, socials = found["email"], found["audit"], found["socials"]
+                        phone = phone or found["phone"]
+                        website = clean_url(found["website"]) or website
             emitted += 1
             emit(
                 "lead",
@@ -109,10 +140,10 @@ async def run(params: dict, control: Control) -> None:
                     "country": params["country"],
                     "city": guess_city(place.get("address"), params.get("city")),
                     "address": place.get("address"),
-                    "phone": place.get("phone") if "phone" in contact_types else None,
+                    "phone": phone,
                     "email": email,
                     # The website is always kept: it is the lead's main identifier besides the profile.
-                    "website": place.get("website"),
+                    "website": website,
                     "source": source_name,
                     "placeId": place.get("place_id"),
                     "sourceUrl": profile_url(place),
@@ -153,9 +184,12 @@ async def run(params: dict, control: Control) -> None:
             # Close the source now (e.g. its browser) rather than at interpreter shutdown.
             await places.aclose()
 
-        if pending:
-            emit("status", text="Checking business websites…")
-            await asyncio.gather(*pending)
+        try:
+            if pending:
+                emit("status", text="Checking business websites…")
+                await asyncio.gather(*pending)
+        finally:
+            await browser.close()
 
     emit("status", text=f"Done — {emitted} businesses collected from {source_name}.")
 

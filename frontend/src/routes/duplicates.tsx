@@ -27,7 +27,7 @@ import { AdminOnly } from "@/components/AdminOnly";
 export const Route = createFileRoute("/duplicates")({
   head: () => ({
     meta: [
-      { title: "Duplicates — LeadFinder Pro" },
+      { title: "Duplicates — ClickMasters Lead Finder" },
       { name: "description", content: "Find and merge duplicate leads." },
     ],
   }),

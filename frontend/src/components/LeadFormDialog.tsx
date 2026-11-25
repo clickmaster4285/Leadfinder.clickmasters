@@ -128,7 +128,7 @@ export function LeadFormDialog({
           <DialogDescription>
             {lead
               ? "Correct contact details or update deal information."
-              : "Add a business you found outside LeadFinder."}
+              : "Add a business you found outside Lead Finder."}
           </DialogDescription>
         </DialogHeader>
 

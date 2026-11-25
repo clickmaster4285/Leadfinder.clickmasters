@@ -49,7 +49,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   if (isError) {
     return (
-      <AuthShell title="Can't reach LeadFinder" description={error.message}>
+      <AuthShell title="Can't reach Lead Finder" description={error.message}>
         <Button className="h-11 w-full" onClick={() => void refetch()}>
           <RefreshCw className="h-4 w-4" /> Try again
         </Button>
@@ -103,69 +103,77 @@ const FEATURES: { icon: LucideIcon; title: string; text: string }[] = [
   },
 ];
 
-function Logo({ inverted = false }: { inverted?: boolean }) {
+/** ClickMasters cursor-click mark (same as the app icon) plus the product name. */
+function Logo() {
   return (
     <div className="flex items-center gap-3">
-      <div
-        className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-lg ${
-          inverted
-            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sidebar-primary/30"
-            : "bg-primary text-primary-foreground shadow-primary/25"
-        }`}
-      >
-        <Radar className="h-5 w-5" />
-      </div>
-      <div>
-        <p
-          className={`font-display text-lg font-bold leading-tight ${inverted ? "text-sidebar-accent-foreground" : "text-foreground"}`}
-        >
-          LeadFinder Pro
+      <img
+        src="/favicon.svg"
+        alt="ClickMasters"
+        className="h-11 w-11 rounded-xl shadow-lg shadow-black/30 ring-1 ring-white/15"
+      />
+      <div className="leading-tight">
+        <p className="font-display text-lg font-bold text-sidebar-accent-foreground">
+          ClickMasters
         </p>
-        <p
-          className={`text-xs ${inverted ? "text-sidebar-foreground/70" : "text-muted-foreground"}`}
-        >
-          Lead intelligence suite
+        <p className="text-xs font-medium uppercase tracking-[0.16em] text-sidebar-primary">
+          Lead Finder
         </p>
       </div>
     </div>
   );
 }
 
-/** Concentric "radar" rings behind the brand panel (decoration only). */
-function RadarRings() {
+/** Full-page backdrop: faint grid, soft glows and a slowly sweeping radar (decoration only). */
+function AuthBackdrop() {
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 600 600"
-      className="pointer-events-none absolute -bottom-48 -right-48 h-[38rem] w-[38rem] text-sidebar-primary"
-    >
-      {[80, 150, 220, 290].map((r, i) => (
-        <circle
-          key={r}
-          cx="300"
-          cy="300"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeOpacity={0.22 - i * 0.04}
-          strokeWidth="1.5"
-        />
-      ))}
-      <path
-        d="M300 300 L512 88"
-        stroke="currentColor"
-        strokeOpacity="0.35"
-        strokeWidth="2"
-        strokeLinecap="round"
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div
+        className="absolute inset-0 text-sidebar-foreground opacity-[0.06]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)",
+          backgroundSize: "44px 44px",
+          maskImage: "radial-gradient(ellipse at 30% 45%, black 25%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at 30% 45%, black 25%, transparent 75%)",
+        }}
       />
-      <circle cx="300" cy="300" r="7" fill="currentColor" fillOpacity="0.5" />
-      <circle cx="420" cy="215" r="5" fill="currentColor" fillOpacity="0.7" />
-      <circle cx="205" cy="410" r="4" fill="currentColor" fillOpacity="0.5" />
-    </svg>
+      <div className="absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-sidebar-primary/15 blur-3xl" />
+      <div className="absolute -bottom-56 -right-40 h-[40rem] w-[40rem] rounded-full bg-primary/30 blur-3xl" />
+
+      <div className="absolute -left-24 top-1/2 hidden h-[46rem] w-[46rem] -translate-y-1/2 lg:block">
+        <svg viewBox="0 0 600 600" className="absolute inset-0 h-full w-full text-sidebar-primary">
+          {[70, 140, 210, 280].map((r, i) => (
+            <circle
+              key={r}
+              cx="300"
+              cy="300"
+              r={r}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity={0.18 - i * 0.035}
+              strokeWidth="1.2"
+              strokeDasharray={i % 2 ? "4 8" : undefined}
+            />
+          ))}
+          <circle cx="300" cy="300" r="5" fill="currentColor" fillOpacity="0.6" />
+          <circle cx="410" cy="200" r="4" fill="currentColor" fillOpacity="0.8" />
+          <circle cx="190" cy="390" r="3.5" fill="currentColor" fillOpacity="0.6" />
+          <circle cx="455" cy="420" r="3" fill="currentColor" fillOpacity="0.5" />
+        </svg>
+        <div
+          className="absolute inset-[3.5%] rounded-full motion-safe:animate-[spin_10s_linear_infinite]"
+          style={{
+            background:
+              "conic-gradient(from 0deg, color-mix(in oklch, var(--sidebar-primary) 22%, transparent), transparent 20%)",
+          }}
+        />
+      </div>
+    </div>
   );
 }
 
-/** Sign-in layout: brand panel on large screens, the form on the right (or alone on phones). */
+/** Sign-in layout: dark teal page with the pitch on the left and a floating form card on the right. */
 function AuthShell({
   title,
   description,
@@ -176,54 +184,67 @@ function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen bg-background">
-      <aside className="relative hidden w-[46%] max-w-2xl flex-col justify-between overflow-hidden border-r border-sidebar-border bg-sidebar p-10 text-sidebar-foreground lg:flex xl:p-14">
-        <RadarRings />
-        <Logo inverted />
-        <div className="relative max-w-md space-y-8">
-          <div className="space-y-3">
-            <h1 className="font-display text-3xl font-bold leading-tight text-sidebar-accent-foreground xl:text-4xl">
-              Find local businesses. Reach them. Win the deal.
-            </h1>
-            <p className="text-sidebar-foreground/80">
-              Your team's workspace for collecting leads and turning them into customers.
-            </p>
-          </div>
-          <ul className="space-y-5">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
+      <AuthBackdrop />
+
+      <header className="relative z-10 flex items-center justify-between px-5 py-6 sm:px-10">
+        <Logo />
+        <span className="hidden items-center gap-2 rounded-full border border-sidebar-border bg-sidebar-accent/60 px-3 py-1 text-xs text-sidebar-foreground/80 backdrop-blur sm:flex">
+          <span className="h-1.5 w-1.5 rounded-full bg-sidebar-primary motion-safe:animate-pulse" />
+          Private team workspace
+        </span>
+      </header>
+
+      <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 pb-12 sm:px-10 lg:grid-cols-[1.1fr_minmax(0,440px)] lg:gap-16">
+        <section className="hidden lg:block">
+          <p className="mb-4 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-sidebar-primary">
+            <Radar className="h-3.5 w-3.5" /> Lead intelligence
+          </p>
+          <h1 className="font-display text-4xl font-bold leading-[1.1] tracking-tight text-sidebar-accent-foreground xl:text-5xl">
+            Find local businesses.
+            <br />
+            <span className="bg-gradient-to-r from-sidebar-primary to-teal-200 bg-clip-text text-transparent">
+              Reach them. Win the deal.
+            </span>
+          </h1>
+          <p className="mt-5 max-w-md text-base text-sidebar-foreground/75">
+            The ClickMasters workspace for collecting leads and turning them into customers.
+          </p>
+          <ul className="mt-10 grid max-w-xl grid-cols-2 gap-3">
             {FEATURES.map((f) => (
-              <li key={f.title} className="flex gap-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-primary">
-                  <f.icon className="h-4.5 w-4.5" />
+              <li
+                key={f.title}
+                className="rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-4 backdrop-blur-sm transition-colors hover:bg-sidebar-accent/70"
+              >
+                <span className="mb-3 flex h-8 w-8 items-center justify-center rounded-lg bg-sidebar-primary/15 text-sidebar-primary">
+                  <f.icon className="h-4 w-4" />
                 </span>
-                <span>
-                  <span className="block text-sm font-semibold text-sidebar-accent-foreground">
-                    {f.title}
-                  </span>
-                  <span className="block text-sm text-sidebar-foreground/70">{f.text}</span>
+                <span className="block text-sm font-semibold text-sidebar-accent-foreground">
+                  {f.title}
+                </span>
+                <span className="mt-1 block text-xs leading-relaxed text-sidebar-foreground/65">
+                  {f.text}
                 </span>
               </li>
             ))}
           </ul>
-        </div>
-        <p className="relative flex items-center gap-2 text-xs text-sidebar-foreground/60">
-          <ShieldCheck className="h-4 w-4" /> Private workspace. Accounts are created by your admin.
-        </p>
-      </aside>
+        </section>
 
-      <main className="flex flex-1 flex-col items-center justify-center px-5 py-10 sm:px-10">
-        <div className="w-full max-w-[400px]">
-          <div className="mb-10 lg:hidden">
-            <Logo />
+        <main className="mx-auto w-full max-w-[440px]">
+          <div className="rounded-2xl border border-white/10 bg-card p-7 text-card-foreground shadow-2xl shadow-black/40 sm:p-9">
+            <div className="mb-7 space-y-1.5">
+              <h2 className="font-display text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+                {title}
+              </h2>
+              <p className="text-sm text-muted-foreground">{description}</p>
+            </div>
+            {children}
           </div>
-          <div className="mb-7 space-y-1.5">
-            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {title}
-            </h2>
-            <p className="text-sm text-muted-foreground">{description}</p>
-          </div>
-          {children}
-        </div>
-      </main>
+          <p className="mt-5 flex items-center justify-center gap-2 text-xs text-sidebar-foreground/55">
+            <ShieldCheck className="h-3.5 w-3.5" /> Accounts are created by your workspace admin.
+          </p>
+        </main>
+      </div>
     </div>
   );
 }
@@ -359,7 +380,7 @@ function LoginScreen() {
   const { submit, busy, message } = useAuthSubmit();
 
   return (
-    <AuthShell title="Welcome back" description="Sign in to your LeadFinder workspace.">
+    <AuthShell title="Welcome back" description="Sign in to ClickMasters Lead Finder.">
       <form
         className="space-y-5"
         onSubmit={(e) => {

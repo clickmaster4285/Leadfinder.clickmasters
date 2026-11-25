@@ -33,6 +33,8 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
   const country = String(body.country ?? "").trim();
   const city = String(body.city ?? "").trim() || null;
   const keyword = String(body.keyword ?? "").trim() || null;
+  // Optional list name chosen by the user, e.g. "No website HMS leads". Every lead the search finds is filed under it.
+  const customName = String(body.name ?? "").replace(/\s+/g, " ").trim();
   const maxResults = Number(body.maxResults ?? 100);
   const contactTypes = Array.isArray(body.contactTypes)
     ? body.contactTypes.filter((t) => CONTACT_TYPES.includes(t))
@@ -43,6 +45,7 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
 
   const errors = {};
   if (!WEBSITE_FILTERS.includes(websiteFilter)) errors.websiteFilter = "Website filter must be any, with or without.";
+  if (customName.length > 120) errors.name = "Keep the list name under 120 characters.";
   if (!niche) errors.niche = "Please enter a business niche.";
   if (!country) errors.country = "Please select a target country.";
   if (contactTypes.length === 0) errors.contact = "Select at least one type of contact information.";
@@ -52,7 +55,7 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
   if (Object.keys(errors).length) return res.status(400).json({ error: "Invalid search", errors });
 
   const search = await Search.create({
-    name: `${niche} — ${country}${city ? ` (${city})` : ""}${websiteFilter === "without" ? " · no website" : ""}`,
+    name: customName || `${niche} — ${country}${city ? ` (${city})` : ""}${websiteFilter === "without" ? " · no website" : ""}`,
     niche,
     country,
     city,

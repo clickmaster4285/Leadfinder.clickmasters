@@ -171,7 +171,7 @@ export const Route = createFileRoute("/leads")({
   },
   head: () => ({
     meta: [
-      { title: "All Leads — LeadFinder Pro" },
+      { title: "All Leads — ClickMasters Lead Finder" },
       { name: "description", content: "Browse, filter, and export every collected business lead." },
     ],
   }),
@@ -545,6 +545,25 @@ function LeadsPage() {
           <div
             className={`${showFilters ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "hidden"} lg:contents`}
           >
+            {!!searches?.length && (
+              <Select
+                value={search.searchId ?? ALL}
+                onValueChange={(v) => setSearch({ searchId: v === ALL ? undefined : v })}
+              >
+                <SelectTrigger className="lg:w-52" aria-label="Lead list">
+                  <SelectValue placeholder="Lead list" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>All lead lists</SelectItem>
+                  {searches.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      <span className="max-w-[18rem] truncate">{s.name}</span>
+                      <span className="text-xs text-muted-foreground">{formatNumber(s.leadsFound)}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <Select
               value={search.stage ?? ALL}
               onValueChange={(v) => setSearch({ stage: v === ALL ? undefined : v })}
@@ -760,7 +779,7 @@ function LeadsPage() {
             )}
             {search.searchId && (
               <Badge variant="secondary" className="gap-1">
-                Search: {sourceSearch?.name ?? "selected search"}
+                List: {sourceSearch?.name ?? "selected list"}
                 <button
                   onClick={() => setSearch({ searchId: undefined })}
                   aria-label="Clear search filter"

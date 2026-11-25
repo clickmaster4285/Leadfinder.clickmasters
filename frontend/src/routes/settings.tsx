@@ -24,7 +24,7 @@ import type { AppSettings, LeadSource, WebsiteFilter } from "@/types";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — LeadFinder Pro" },
+      { title: "Settings — ClickMasters Lead Finder" },
       { name: "description", content: "Workspace profile, search defaults, and lead source configuration." },
     ],
   }),
