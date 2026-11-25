@@ -172,3 +172,84 @@
 @utility scroll-thin {
   scrollbar-width: thin;
 }
+
+/* Rich email editor and email previews: looks close to what the recipient sees. */
+@layer components {
+  .rich-email-content,
+  .email-preview {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .rich-email-content > * + *,
+  .email-preview > * + * {
+    margin-top: 0.75em;
+  }
+  .rich-email-content h1,
+  .rich-email-content h2,
+  .rich-email-content h3 {
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.25;
+  }
+  .rich-email-content h1 {
+    font-size: 26px;
+  }
+  .rich-email-content h2 {
+    font-size: 21px;
+  }
+  .rich-email-content h3 {
+    font-size: 17px;
+  }
+  .rich-email-content ul,
+  .rich-email-content ol {
+    padding-left: 1.4em;
+  }
+  .rich-email-content ul {
+    list-style: disc;
+  }
+  .rich-email-content ol {
+    list-style: decimal;
+  }
+  .rich-email-content li > p {
+    margin: 0;
+  }
+  .rich-email-content blockquote {
+    border-left: 3px solid var(--color-border);
+    padding-left: 1em;
+    color: var(--color-muted-foreground);
+  }
+  .rich-email-content a {
+    color: var(--color-primary);
+    text-decoration: underline;
+  }
+  .rich-email-content hr {
+    border: 0;
+    border-top: 1px solid var(--color-border);
+    margin: 1.25em 0;
+  }
+  .rich-email-content img {
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .rich-email-content img.ProseMirror-selectednode {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  .rich-email-content p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--color-muted-foreground);
+  }
+  /* The preview shows the sent email on white, like a mail client. */
+  .email-preview {
+    color: #222;
+  }
+  .email-preview img {
+    max-width: 100%;
+  }
+}

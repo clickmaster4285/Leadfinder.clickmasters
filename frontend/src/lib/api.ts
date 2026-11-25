@@ -352,6 +352,11 @@ export const api = {
   updateTemplate: (id: string, input: Partial<Pick<EmailTemplate, "name" | "subject" | "body">>) =>
     request<EmailTemplate>(`/templates/${id}`, json("PUT", input)),
   deleteTemplate: (id: string) => request<void>(`/templates/${id}`, json("DELETE")),
+  /** Uploads an image for the email editor; the returned url goes straight into an <img src>. */
+  uploadTemplateImage: (dataUrl: string) =>
+    request<{ url: string }>("/templates/images", json("POST", { dataUrl })).then(({ url }) => ({
+      url: `${API_URL}${url.replace(/^\/api/, "")}`,
+    })),
 
   listCampaigns: () => request<Campaign[]>("/campaigns"),
   getCampaign: (id: string) =>

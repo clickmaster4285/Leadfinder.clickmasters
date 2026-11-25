@@ -44,7 +44,7 @@ templatesRouter.get("/fields", (_req, res) => {
 
 // Images for the email editor, sent as a data URL: { dataUrl: "data:image/png;base64,…" }.
 templatesRouter.post("/images", async (req, res) => {
-  const match = String(req.body?.dataUrl ?? "").match(/^data:([w/+.-]+);base64,([A-Za-z0-9+/=s]+)$/);
+  const match = String(req.body?.dataUrl ?? "").match(/^data:([\w/+.-]+);base64,([A-Za-z0-9+/=\s]+)$/);
   const ext = match && IMAGE_TYPES[match[1].toLowerCase()];
   if (!ext) return res.status(400).json({ error: "Choose a PNG, JPG, GIF or WebP image." });
   const data = Buffer.from(match[2], "base64");

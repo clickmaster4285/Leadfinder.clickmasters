@@ -42,6 +42,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { queryKeys, useAuth, useSearches, useTemplates } from "@/hooks/queries";
 import { ApiError, api } from "@/lib/api";
 import { relativeTime } from "@/utils/format";
+import { bodyToText } from "@/lib/emailHtml";
 import type { EmailTemplate, SearchRecord } from "@/types";
 
 const FIELD_LABEL = Object.fromEntries(MERGE_FIELDS.map((f) => [f.key, f.label]));
@@ -226,7 +227,7 @@ function TemplatesPage() {
               </CardHeader>
               <CardContent>
                 <p className="line-clamp-6 whitespace-pre-wrap text-sm text-foreground/80">
-                  {t.body}
+                  {bodyToText(t.body)}
                 </p>
                 <p className="mt-3 text-xs text-muted-foreground">
                   Edited {relativeTime(t.updatedAt)}
@@ -459,6 +460,7 @@ function TemplateDialog({
             body={draft.body}
             errors={errors}
             hideSubject={draft.channel === "whatsapp"}
+            rich={draft.channel !== "whatsapp"}
             showSignatureField={draft.channel !== "whatsapp"}
             rows={draft.channel === "whatsapp" ? 8 : 14}
             onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}

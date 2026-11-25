@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { RichTextEditor, type RichTextEditorHandle } from "@/components/RichTextEditor";
 
 /** Merge fields shown as insert buttons; the backend accepts the same names. */
 export const MERGE_FIELDS: { key: string; label: string; example: string }[] = [
@@ -69,6 +70,7 @@ export function EmailEditor({
   idPrefix = "email",
   rows = 14,
   showSignatureField = true,
+  rich = false,
 }: {
   subject: string;
   body: string;
@@ -81,13 +83,20 @@ export function EmailEditor({
   idPrefix?: string;
   rows?: number;
   showSignatureField?: boolean;
+  /** Formatted email (headings, bold, colours, links, images) instead of plain text. */
+  rich?: boolean;
 }) {
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const richRef = useRef<RichTextEditorHandle>(null);
   const lastFocused = useRef<"subject" | "body">("body");
 
   function insert(token: string) {
     const target = lastFocused.current;
+    if (target === "body" && rich) {
+      richRef.current?.insertText(token);
+      return;
+    }
     const el = target === "subject" ? subjectRef.current : bodyRef.current;
     const value = target === "subject" ? subject : body;
     const start = el?.selectionStart ?? value.length;
@@ -119,17 +128,30 @@ export function EmailEditor({
       )}
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-body`}>Message</Label>
-        <Textarea
-          id={`${idPrefix}-body`}
-          ref={bodyRef}
-          rows={rows}
-          value={body}
-          onFocus={() => (lastFocused.current = "body")}
-          onChange={(e) => onChange({ body: e.target.value })}
-          placeholder={"Hi {{firstName|there}},\n\n…"}
-          className="font-mono text-[13px] leading-relaxed"
-          aria-invalid={!!errors["body"]}
-        />
+        {rich ? (
+          <RichTextEditor
+            ref={richRef}
+            id={`${idPrefix}-body`}
+            value={body}
+            minHeight={Math.max(8, rows * 1.4)}
+            onFocus={() => (lastFocused.current = "body")}
+            onChange={(html) => onChange({ body: html })}
+            placeholder="Hi {{firstName|there}}, …"
+            invalid={!!errors["body"]}
+          />
+        ) : (
+          <Textarea
+            id={`${idPrefix}-body`}
+            ref={bodyRef}
+            rows={rows}
+            value={body}
+            onFocus={() => (lastFocused.current = "body")}
+            onChange={(e) => onChange({ body: e.target.value })}
+            placeholder={"Hi {{firstName|there}},\n\n…"}
+            className="font-mono text-[13px] leading-relaxed"
+            aria-invalid={!!errors["body"]}
+          />
+        )}
         {errors["body"] && <p className="text-xs text-destructive">{errors["body"]}</p>}
       </div>
       <div className="space-y-1.5">

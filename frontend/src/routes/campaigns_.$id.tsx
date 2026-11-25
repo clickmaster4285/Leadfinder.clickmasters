@@ -421,6 +421,7 @@ function CampaignEditor({ campaign }: { campaign: Campaign }) {
               <EmailEditor
                 subject={draft.subject}
                 body={draft.body}
+                rich
                 errors={errors}
                 onChange={(patch) => set(patch)}
               />
@@ -472,6 +473,7 @@ function CampaignEditor({ campaign }: { campaign: Campaign }) {
                     subject={f.subject}
                     body={f.body}
                     rows={6}
+                    rich
                     subjectPlaceholder={`Leave empty to reply in the same thread (Re: ${draft.subject || "…"})`}
                     errors={errors[`followUp${i}`] ? { body: errors[`followUp${i}`]! } : {}}
                     onChange={(patch) => setFollowUp(i, patch)}
@@ -576,11 +578,17 @@ function CampaignEditor({ campaign }: { campaign: Campaign }) {
                   {preview.data?.subject || "—"}
                 </p>
               </div>
-              <div className="max-h-[28rem] overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-card p-4 text-sm leading-relaxed">
-                {preview.data?.text || (
-                  <span className="text-muted-foreground">Write your email to see a preview.</span>
-                )}
-              </div>
+              {preview.data?.text || preview.data?.html?.includes("<img") ? (
+                // Rendered and sanitised by the server, the same HTML the recipient gets.
+                <div
+                  className="email-preview max-h-[28rem] overflow-y-auto break-words rounded-lg border border-border bg-white p-4"
+                  dangerouslySetInnerHTML={{ __html: preview.data.html }}
+                />
+              ) : (
+                <div className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+                  Write your email to see a preview.
+                </div>
+              )}
               <form
                 className="flex gap-2"
                 onSubmit={(e) => {

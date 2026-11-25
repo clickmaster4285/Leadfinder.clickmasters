@@ -25,7 +25,7 @@ export async function bootstrapAdmin() {
 
   const existing = await User.findOne({ email });
   if (existing) {
-    if (password) console.warn(`Admin ${email} exists. You can now remove ADMIN_PASSWORD from backend/.env.`);
+    // Nothing to do: the .env admin is only used to create the account.
     return;
   }
   if (!password) return console.error("ADMIN_PASSWORD is empty in .env — admin not created.");
@@ -40,5 +40,5 @@ export async function bootstrapAdmin() {
     mustChangePassword: true,
     passwordChangedAt: new Date(),
   });
-  console.log(`Created admin account ${email} from .env. Sign in and choose a new password, then remove ADMIN_PASSWORD from .env.`);
+  console.log(`Created admin account ${email} from .env. Sign in with ADMIN_PASSWORD; you will be asked to choose your own password.`);
 }
