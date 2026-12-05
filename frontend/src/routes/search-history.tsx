@@ -57,6 +57,10 @@ function rerunParams(s: SearchRecord) {
     maxResults: s.maxResults,
     contactTypes: s.contactTypes.join(","),
     websiteFilter: s.websiteFilter && s.websiteFilter !== "any" ? s.websiteFilter : undefined,
+    source: s.sources?.includes("linkedin")
+      ? ((s.sources.includes("maps") ? "both" : "linkedin") as "both" | "linkedin")
+      : undefined,
+    jobTitles: s.jobTitles?.length ? s.jobTitles.join(",") : undefined,
   };
 }
 

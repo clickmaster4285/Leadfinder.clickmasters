@@ -9,6 +9,7 @@ import {
   Mail,
   Megaphone,
   Search,
+  Send,
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -25,6 +26,7 @@ const ICONS: Record<string, LucideIcon> = {
   task_assigned: CalendarClock,
   task_due: CalendarClock,
   email_reply: Mail,
+  email_sent: Send,
   search_done: Search,
 };
 

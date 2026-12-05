@@ -39,6 +39,7 @@ export function EnrichBanner() {
           <span className="text-xs text-muted-foreground">
             {formatNumber(job.done)} / {formatNumber(job.total)} · {formatNumber(job.updated)} leads
             updated · {job.emailsFound} new emails · {job.phonesFound ?? 0} new phones
+            {job.peopleFound ? ` · ${job.peopleFound} decision makers` : ""}
           </span>
         </div>
       </div>

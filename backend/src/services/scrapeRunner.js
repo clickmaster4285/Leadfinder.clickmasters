@@ -19,7 +19,7 @@ export function isActive(searchId) {
  * Spawns the Python scraper for a search. The scraper prints NDJSON events on stdout
  * (status / progress / lead / error / done) and reads control commands on stdin.
  */
-export function startScrape(search, { source = "auto", placesApiKey = "" } = {}) {
+export function startScrape(search, { source = "auto", placesApiKey = "", serperApiKey = "" } = {}) {
   const id = String(search._id);
   const payload = {
     niche: search.niche,
@@ -29,6 +29,8 @@ export function startScrape(search, { source = "auto", placesApiKey = "" } = {})
     maxResults: search.maxResults,
     contactTypes: search.contactTypes,
     websiteFilter: search.websiteFilter,
+    sources: search.sources?.length ? search.sources : ["maps"],
+    jobTitles: search.jobTitles ?? [],
     headless: config.headless,
     source,
   };
@@ -41,6 +43,7 @@ export function startScrape(search, { source = "auto", placesApiKey = "" } = {})
       PYTHONUNBUFFERED: "1",
       PYTHONIOENCODING: "utf-8",
       GOOGLE_PLACES_API_KEY: placesApiKey,
+      SERPER_API_KEY: serperApiKey,
     },
     windowsHide: true,
   });
@@ -125,6 +128,11 @@ async function saveLead(searchId, raw, job) {
     lng: raw.lng ?? null,
     audit: raw.audit ? { ...raw.audit, checkedAt: new Date() } : null,
     socials: raw.socials && Object.keys(raw.socials).length ? raw.socials : undefined,
+    // LinkedIn leads: the person found and their role.
+    contactName: raw.contactName ?? null,
+    contactRole: raw.contactRole ?? null,
+    decisionMaker: raw.decisionMaker ? { ...raw.decisionMaker, foundAt: new Date() } : null,
+    peopleCheckedAt: raw.decisionMaker ? new Date() : null,
     searchId,
   };
   // The same Google listing is the same business even if its name or city reads differently.
@@ -158,6 +166,14 @@ async function saveLead(searchId, raw, job) {
         Lead.updateOne({ dedupeKey, [f]: { $in: [null, ""] } }, { $set: { [f]: doc[f] } }),
       ),
     );
+    // A person found on LinkedIn for a business already saved (e.g. from Maps) becomes its decision maker.
+    if (doc.decisionMaker) {
+      await Lead.updateOne({ dedupeKey, decisionMaker: null }, { $set: { decisionMaker: doc.decisionMaker, peopleCheckedAt: new Date() } });
+      await Lead.updateOne(
+        { dedupeKey, contactName: { $in: [null, ""] } },
+        { $set: { contactName: doc.contactName, contactRole: doc.contactRole } },
+      );
+    }
   }
   const search = await Search.findById(searchId, { whatsappTemplateId: 1 });
   if (search?.whatsappTemplateId) {

@@ -6,6 +6,7 @@ import { Sender } from "../models/Sender.js";
 import { leadFilter } from "../routes/leads.js";
 import { scoped } from "./access.js";
 import { logActivity } from "./crm.js";
+import { notify, notifyAdmins } from "./notify.js";
 import { decryptSecret } from "./security.js";
 import { embedUploadedImages, escapeHtml, htmlToText, isHtmlBody, sanitizeHtml, styleEmailHtml } from "./emailHtml.js";
 
@@ -216,6 +217,12 @@ const nextStepAt = (campaign, step, from = Date.now()) => {
   return next ? new Date(from + next.delayDays * DAY_MS) : null;
 };
 
+/** Bell alert for whoever started the campaign. */
+async function notifyOwner(campaign, message) {
+  if (campaign.createdBy) await notify(campaign.createdBy, message);
+  else await notifyAdmins(message);
+}
+
 /** Stops a recipient's sequence, e.g. because they replied or the deal closed. */
 export const endSequence = (recipientId, extra = {}) =>
   Recipient.updateOne({ _id: recipientId }, { $set: { nextStepAt: null, ...extra } });
@@ -247,6 +254,12 @@ async function sendFollowUp(campaign, sender, recipient) {
     { $inc: { followUpsSent: 1 }, lastError: null, statusText: `Follow-up ${step} sent to ${recipient.email}` },
   );
   await logActivity(lead._id, "email", `Campaign “${campaign.name}” — follow-up ${step}\nSubject: ${rendered.subject}`, `Campaign (${sender.fromEmail})`);
+  await notifyOwner(campaign, {
+    type: "email_sent",
+    title: `Follow-up sent to ${lead.businessName}`,
+    body: `${rendered.subject} · ${recipient.email}`,
+    link: `/campaigns/${campaign._id}`,
+  });
   return true;
 }
 
@@ -299,6 +312,12 @@ async function sendNext(campaign) {
         statusText: `Finished — ${campaign.sent} emails and ${campaign.followUpsSent} follow-ups sent.`,
       },
     );
+    await notifyOwner(campaign, {
+      type: "email_sent",
+      title: `Campaign finished: ${campaign.name}`,
+      body: "Every email in this campaign has been sent.",
+      link: `/campaigns/${campaign._id}`,
+    });
     return;
   }
 
@@ -344,6 +363,12 @@ async function sendNext(campaign) {
       { $inc: { sent: 1 }, nextSendAt, lastError: null, statusText: `Sent to ${recipient.email}` },
     );
     await logActivity(lead._id, "email", `Campaign “${campaign.name}”\nSubject: ${rendered.subject}`, `Campaign (${sender.fromEmail})`);
+    await notifyOwner(campaign, {
+      type: "email_sent",
+      title: `Email sent to ${lead.businessName}`,
+      body: `${rendered.subject} · ${recipient.email}`,
+      link: `/campaigns/${campaign._id}`,
+    });
   } catch (err) {
     await handleSendError(campaign, sender, recipient, err, nextSendAt, false, rendered.subject);
   }
@@ -355,6 +380,12 @@ async function handleSendError(campaign, sender, recipient, err, nextSendAt, isF
   if (["EAUTH", "ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes(err.code)) {
     forgetTransport(sender._id);
     await Campaign.updateOne({ _id: campaign._id }, { status: "paused", lastError: message, statusText: `Paused — ${message}` });
+    await notifyOwner(campaign, {
+      type: "email_sent",
+      title: `Campaign paused: ${campaign.name}`,
+      body: message,
+      link: `/campaigns/${campaign._id}`,
+    });
     return;
   }
   if (isFollowUp) await endSequence(recipient._id, { reason: `Follow-up failed: ${message}` });

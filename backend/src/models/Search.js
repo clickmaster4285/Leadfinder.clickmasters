@@ -4,6 +4,8 @@ export const SEARCH_STATUSES = ["running", "paused", "completed", "cancelled", "
 export const CONTACT_TYPES = ["phone", "email", "website"];
 /** any: every business · with: only those listing a website · without: only those with no website. */
 export const WEBSITE_FILTERS = ["any", "with", "without"];
+/** maps: Google Maps / Places businesses · linkedin: people found on LinkedIn through Google search. */
+export const SEARCH_SOURCES = ["maps", "linkedin"];
 
 const searchSchema = new mongoose.Schema(
   {
@@ -23,6 +25,9 @@ const searchSchema = new mongoose.Schema(
     maxResults: { type: Number, required: true, min: 1, max: 5000 },
     contactTypes: [{ type: String, enum: CONTACT_TYPES }],
     websiteFilter: { type: String, enum: WEBSITE_FILTERS, default: "any" },
+    sources: { type: [{ type: String, enum: SEARCH_SOURCES }], default: ["maps"] },
+    // LinkedIn: job titles to look for, e.g. ["IT Director", "CFO"].
+    jobTitles: { type: [String], default: [] },
     // Legacy flag kept in sync with websiteFilter === "with".
     onlyWithWebsites: { type: Boolean, default: false },
     status: { type: String, enum: SEARCH_STATUSES, default: "running", index: true },

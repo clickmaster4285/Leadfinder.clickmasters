@@ -57,6 +57,7 @@ import {
   useInvalidateData,
   useLeadFacets,
   useSearches,
+  useAuth,
   useSenders,
   useTemplates,
 } from "@/hooks/queries";
@@ -157,6 +158,7 @@ const toDraft = (c: Campaign): Draft => ({
 function CampaignEditor({ campaign }: { campaign: Campaign }) {
   const qc = useQueryClient();
   const { data: senders = [] } = useSenders();
+  const { user, isAdmin } = useAuth();
   const { data: templates = [] } = useTemplates();
   const [draft, setDraft] = useState<Draft>(() => toDraft(campaign));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -342,7 +344,7 @@ function CampaignEditor({ campaign }: { campaign: Campaign }) {
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
                   <AlertTriangle className="h-4 w-4" /> No sender accounts yet.
                   <Button asChild size="sm" variant="outline" className="ml-auto">
-                    <Link to="/email-setup">Set up email</Link>
+                    <Link to={isAdmin ? "/email-setup" : "/account"}>{isAdmin ? "Set up email" : "Connect your mailbox"}</Link>
                   </Button>
                 </div>
               ) : (
@@ -354,6 +356,8 @@ function CampaignEditor({ campaign }: { campaign: Campaign }) {
                     {senders.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.fromName} &lt;{s.fromEmail}&gt;
+                        {s.ownerId &&
+                          (s.ownerId === user?.id ? " · yours" : ` · ${s.owner?.name ?? "personal"}`)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -895,6 +899,7 @@ function CampaignProgress({
   const qc = useQueryClient();
   const invalidateData = useInvalidateData();
   const { data: senders = [] } = useSenders();
+  const { isAdmin } = useAuth();
   const [tab, setTab] = useState<"all" | "replied" | CampaignRecipient["status"]>("all");
   const [busy, setBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -992,8 +997,8 @@ function CampaignProgress({
             <p className="font-medium">Sending stopped: {campaign.lastError}</p>
             <p className="mt-0.5 text-xs">
               Fix the sender on the{" "}
-              <Link to="/email-setup" className="underline">
-                Email setup
+              <Link to={isAdmin ? "/email-setup" : "/account"} className="underline">
+                {isAdmin ? "Email setup" : "My account"}
               </Link>{" "}
               page, then press Resume.
             </p>
@@ -1060,8 +1065,8 @@ function CampaignProgress({
             <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
               Reply tracking is off for this sender, so replies aren't detected automatically. Turn
               it on in{" "}
-              <Link to="/email-setup" className="underline">
-                Email setup
+              <Link to={isAdmin ? "/email-setup" : "/account"} className="underline">
+                {isAdmin ? "Email setup" : "My account"}
               </Link>
               , or use “Mark replied” below.
             </p>

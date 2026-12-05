@@ -5,3 +5,4 @@ __pycache__/
 .app-secret
 backups/
 uploads/
+scraper/.search-profile/

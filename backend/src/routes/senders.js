@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { requireAdmin } from "../middleware/auth.js";
+import { canManageSender, isAdmin, requirePermission, senderScope } from "../services/access.js";
 import { encryptSecret } from "../services/security.js";
 import { Campaign } from "../models/Campaign.js";
 import { Sender } from "../models/Sender.js";
@@ -49,45 +49,65 @@ async function save(sender, res, status) {
     throw err;
   }
   forgetTransport(sender._id);
+  await sender.populate(OWNER);
   res.status(status).json(sender);
 }
 
-sendersRouter.get("/", async (_req, res) => {
-  res.json(await Sender.find().sort({ createdAt: 1 }));
+const OWNER = { path: "ownerId", select: "name email" };
+
+// Everyone sees the team mailboxes plus their own; admins see every mailbox.
+sendersRouter.get("/", async (req, res) => {
+  res.json(await Sender.find(senderScope(req.user)).sort({ createdAt: 1 }).populate(OWNER));
 });
 
-// Everyone can pick a sender for a campaign; only admins can see or change SMTP settings.
-sendersRouter.use((req, res, next) => (req.method === "GET" ? next() : requireAdmin(req, res, next)));
+// Connecting a mailbox is part of sending campaigns.
+sendersRouter.use((req, res, next) =>
+  req.method === "GET" ? next() : requirePermission("campaigns", "Email campaigns are turned off for your account.")(req, res, next),
+);
+
+/** Loads the mailbox in req.params.id if the user may manage it; otherwise answers 404. */
+async function findManaged(req, res) {
+  const sender = await Sender.findById(req.params.id).catch(() => null);
+  if (!sender || !canManageSender(req.user, sender)) {
+    res.status(404).json({ error: "Sender not found" });
+    return null;
+  }
+  return sender;
+}
 
 sendersRouter.post("/", async (req, res) => {
-  const sender = new Sender({});
-  const errors = applySender(sender, req.body ?? {});
+  const body = req.body ?? {};
+  // Staff always connect a personal mailbox. Admins add team mailboxes unless they ask for a personal one.
+  const personal = !isAdmin(req.user) || body.personal === true;
+  const sender = new Sender({ ownerId: personal ? req.user._id : null });
+  const errors = applySender(sender, body);
   if (Object.keys(errors).length) return res.status(400).json({ error: "Invalid sender", errors });
   await save(sender, res, 201);
 });
 
 sendersRouter.put("/:id", async (req, res) => {
-  const sender = await Sender.findById(req.params.id);
-  if (!sender) return res.status(404).json({ error: "Sender not found" });
+  const sender = await findManaged(req, res);
+  if (!sender) return;
   const errors = applySender(sender, req.body ?? {});
   if (Object.keys(errors).length) return res.status(400).json({ error: "Invalid sender", errors });
   await save(sender, res, 200);
 });
 
 sendersRouter.delete("/:id", async (req, res) => {
-  if (await Campaign.exists({ senderId: req.params.id, status: "sending" })) {
+  const sender = await findManaged(req, res);
+  if (!sender) return;
+  if (await Campaign.exists({ senderId: sender._id, status: "sending" })) {
     return res.status(409).json({ error: "A campaign is sending from this account. Pause or cancel it first." });
   }
-  const result = await Sender.deleteOne({ _id: req.params.id });
-  if (result.deletedCount === 0) return res.status(404).json({ error: "Sender not found" });
-  forgetTransport(req.params.id);
+  await sender.deleteOne();
+  forgetTransport(sender._id);
   res.status(204).end();
 });
 
 // Connects to the inbox and runs one reply check now.
 sendersRouter.post("/:id/test-imap", async (req, res) => {
-  const sender = await Sender.findById(req.params.id);
-  if (!sender) return res.status(404).json({ error: "Sender not found" });
+  const sender = await findManaged(req, res);
+  if (!sender) return;
   try {
     res.json({ ok: true, ...(await checkSender(sender)) });
   } catch (err) {
@@ -97,8 +117,8 @@ sendersRouter.post("/:id/test-imap", async (req, res) => {
 
 // Sends a short test email to check the SMTP settings.
 sendersRouter.post("/:id/test", async (req, res) => {
-  const sender = await Sender.findById(req.params.id);
-  if (!sender) return res.status(404).json({ error: "Sender not found" });
+  const sender = await findManaged(req, res);
+  if (!sender) return;
   const to = String(req.body?.to ?? "").trim() || sender.fromEmail;
   if (!EMAIL_RE.test(to)) return res.status(400).json({ error: "Enter a valid address to send the test to." });
   try {

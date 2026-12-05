@@ -78,3 +78,13 @@ export function searchScope(user) {
   if (isAdmin(user)) return {};
   return { $or: [{ _id: { $in: user.access?.searchIds ?? [] } }, { createdBy: user._id }] };
 }
+
+/** Mailboxes a user may send from: team mailboxes plus their own (admins: all). */
+export function senderScope(user) {
+  if (isAdmin(user)) return {};
+  return { ownerId: { $in: [null, user._id] } };
+}
+
+/** Whether a user may change, test or remove a mailbox: admins any, members only their own. */
+export const canManageSender = (user, sender) =>
+  isAdmin(user) || (sender?.ownerId != null && String(sender.ownerId._id ?? sender.ownerId) === String(user?._id));

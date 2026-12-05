@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { config } from "../config.js";
 import { Lead } from "../models/Lead.js";
-import { CONTACT_TYPES, Search, WEBSITE_FILTERS } from "../models/Search.js";
+import { CONTACT_TYPES, SEARCH_SOURCES, Search, WEBSITE_FILTERS } from "../models/Search.js";
 import { getSettings } from "../models/Settings.js";
 import mongoose from "mongoose";
 import { requireAdmin } from "../middleware/auth.js";
@@ -40,11 +40,17 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
     ? body.contactTypes.filter((t) => CONTACT_TYPES.includes(t))
     : [];
 
+  const sources = Array.isArray(body.sources) ? [...new Set(body.sources.filter((s) => SEARCH_SOURCES.includes(s)))] : ["maps"];
+  const jobTitles = Array.isArray(body.jobTitles)
+    ? [...new Set(body.jobTitles.map((t) => String(t).replace(/["\s]+/g, " ").trim().slice(0, 60)).filter(Boolean))].slice(0, 10)
+    : [];
+
   // Older clients send onlyWithWebsites instead of websiteFilter.
   const websiteFilter = body.websiteFilter ?? (body.onlyWithWebsites ? "with" : "any");
 
   const errors = {};
   if (!WEBSITE_FILTERS.includes(websiteFilter)) errors.websiteFilter = "Website filter must be any, with or without.";
+  if (!sources.length) errors.sources = "Choose Google Maps, LinkedIn or both.";
   if (customName.length > 120) errors.name = "Keep the list name under 120 characters.";
   if (!niche) errors.niche = "Please enter a business niche.";
   if (!country) errors.country = "Please select a target country.";
@@ -55,7 +61,12 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
   if (Object.keys(errors).length) return res.status(400).json({ error: "Invalid search", errors });
 
   const search = await Search.create({
-    name: customName || `${niche} — ${country}${city ? ` (${city})` : ""}${websiteFilter === "without" ? " · no website" : ""}`,
+    name:
+      customName ||
+      `${niche} — ${country}${city ? ` (${city})` : ""}${websiteFilter === "without" && sources.includes("maps") ? " · no website" : ""}` +
+        (sources.includes("linkedin") ? (sources.includes("maps") ? " · Maps + LinkedIn" : " · LinkedIn") : ""),
+    sources,
+    jobTitles,
     niche,
     country,
     city,
@@ -77,6 +88,7 @@ searchesRouter.post("/", requireAdmin, async (req, res) => {
   startScrape(search, {
     source: settings.leadSource,
     placesApiKey: decryptSecret(settings.googlePlacesApiKey) || config.placesApiKey,
+    serperApiKey: decryptSecret(settings.serperApiKey) || config.serperApiKey,
   });
   res.status(201).json(search);
 });

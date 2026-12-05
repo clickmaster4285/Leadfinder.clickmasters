@@ -25,6 +25,8 @@ const settingsSchema = new mongoose.Schema(
     defaultWebsiteFilter: { type: String, enum: ["any", "with", "without"], default: "any" },
     leadSource: { type: String, enum: LEAD_SOURCES, default: "auto" },
     googlePlacesApiKey: { type: String, default: "" },
+    // serper.dev key for LinkedIn searches through Google (encrypted, write-only like the Places key).
+    serperApiKey: { type: String, default: "" },
   },
   {
     timestamps: true,
@@ -35,6 +37,9 @@ const settingsSchema = new mongoose.Schema(
         ret.hasPlacesApiKey = Boolean(ret.googlePlacesApiKey);
         ret.placesApiKeyHint = ret.googlePlacesApiKey ? `••••${decryptSecret(ret.googlePlacesApiKey).slice(-4)}` : null;
         delete ret.googlePlacesApiKey;
+        ret.hasSerperApiKey = Boolean(ret.serperApiKey);
+        ret.serperApiKeyHint = ret.serperApiKey ? `••••${decryptSecret(ret.serperApiKey).slice(-4)}` : null;
+        delete ret.serperApiKey;
         delete ret._id;
         delete ret.__v;
         return ret;

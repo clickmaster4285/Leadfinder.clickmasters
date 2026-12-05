@@ -47,6 +47,7 @@ export const config = {
   mongoUri: process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/leadfinder",
   corsOrigin: (process.env.CORS_ORIGIN ?? "*").split(",").map((s) => s.trim()),
   placesApiKey: process.env.GOOGLE_PLACES_API_KEY || "",
+  serperApiKey: process.env.SERPER_API_KEY || "",
   headless: process.env.SCRAPER_HEADLESS !== "false",
   pythonBin: resolvePython(),
   scraperDir,

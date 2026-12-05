@@ -3,8 +3,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  Building2, CheckCircle2, CirclePause, CirclePlay, Globe, Loader2,
-  Mail, Phone, RotateCcw, Search, Square, TriangleAlert,
+  Building2, CheckCircle2, CirclePause, CirclePlay, Globe, Layers, Linkedin, Loader2,
+  Mail, MapPinned, Phone, RotateCcw, Search, Square, TriangleAlert, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import { useInvalidateData, useSettings, useUsers } from "@/hooks/queries";
 import { ApiError, api } from "@/lib/api";
 import { NICHES, countryByName } from "@/data/countries";
 import { formatDuration, formatNumber } from "@/utils/format";
-import type { ContactType, SearchRecord, SearchStatus, WebsiteFilter } from "@/types";
+import type { ContactType, SearchRecord, SearchSourceKind, SearchStatus, WebsiteFilter } from "@/types";
 import { AdminOnly } from "@/components/AdminOnly";
 
 interface FindLeadsSearch {
@@ -31,8 +31,14 @@ interface FindLeadsSearch {
   maxResults?: number | undefined;
   contactTypes?: string | undefined;
   websiteFilter?: WebsiteFilter | undefined;
+  /** maps | linkedin | both */
+  source?: SourceChoice | undefined;
+  /** Comma-separated LinkedIn job titles. */
+  jobTitles?: string | undefined;
   searchId?: string | undefined;
 }
+
+type SourceChoice = "maps" | "linkedin" | "both";
 
 export const Route = createFileRoute("/find-leads")({
   validateSearch: (params: Record<string, unknown>): FindLeadsSearch => {
@@ -51,6 +57,8 @@ export const Route = createFileRoute("/find-leads")({
           params["onlyWithWebsites"] === true || params["onlyWithWebsites"] === "true"
           ? "with"
           : undefined,
+      source: SOURCE_OPTIONS.some((o) => o.value === params["source"]) ? (params["source"] as SourceChoice) : undefined,
+      jobTitles: str(params["jobTitles"]),
       searchId: str(params["searchId"]),
     };
   },
@@ -77,6 +85,13 @@ const WEBSITE_OPTIONS: { value: WebsiteFilter; label: string; description: strin
   { value: "without", label: "No website", description: "Only listings with no website, e.g. web design prospects." },
 ];
 
+const SOURCE_OPTIONS: { value: SourceChoice; label: string; description: string; icon: typeof Globe }[] = [
+  { value: "maps", label: "Google Maps", description: "Businesses with phone, website and Google rating.", icon: MapPinned },
+  { value: "linkedin", label: "LinkedIn", description: "People by job title (CEO, CFO, IT Director…) and their company.", icon: Linkedin },
+  { value: "both", label: "Both", description: "Google Maps first, then LinkedIn.", icon: Layers },
+];
+const TITLE_SUGGESTIONS = ["CEO", "Founder", "Owner", "Managing Director", "CFO", "IT Director", "Marketing Manager", "HR Manager"];
+
 const POLL_MS = 1500;
 const ACTIVE_STATUSES: SearchStatus[] = ["running", "paused"];
 const RESULT_LIMITS = [20, 50, 100, 250, 500, 1000, 2000, 5000];
@@ -97,6 +112,18 @@ function FindLeadsPage() {
   const [wantPhone, setWantPhone] = useState(settings.defaultPhone);
   const [wantEmail, setWantEmail] = useState(settings.defaultEmail);
   const [websiteFilter, setWebsiteFilter] = useState<WebsiteFilter>(search.websiteFilter ?? settings.defaultWebsiteFilter);
+  const [source, setSource] = useState<SourceChoice>(search.source ?? "maps");
+  const [jobTitles, setJobTitles] = useState<string[]>(
+    search.jobTitles ? search.jobTitles.split(",").filter(Boolean) : ["CEO", "Founder", "Owner"],
+  );
+  const [titleDraft, setTitleDraft] = useState("");
+  const usesMaps = source !== "linkedin";
+  const usesLinkedIn = source !== "maps";
+  const addTitle = (raw: string) => {
+    const t = raw.replace(/["\s]+/g, " ").trim().slice(0, 60);
+    if (t && !jobTitles.some((x) => x.toLowerCase() === t.toLowerCase()) && jobTitles.length < 10) setJobTitles([...jobTitles, t]);
+    setTitleDraft("");
+  };
   const { data: users = [] } = useUsers();
   const staff = users.filter((u) => u.active && u.role === "member");
   const [autoAssign, setAutoAssign] = useState<Set<string>>(new Set());
@@ -133,7 +160,9 @@ function FindLeadsPage() {
       setWantEmail(types.includes("email"));
     }
     if (search.websiteFilter !== undefined) setWebsiteFilter(search.websiteFilter);
-  }, [search.niche, search.country, search.city, search.keyword, search.maxResults, search.contactTypes, search.websiteFilter]);
+    if (search.source) setSource(search.source);
+    if (search.jobTitles) setJobTitles(search.jobTitles.split(",").filter(Boolean));
+  }, [search.niche, search.country, search.city, search.keyword, search.maxResults, search.contactTypes, search.websiteFilter, search.source, search.jobTitles]);
 
   // Re-open the progress view of an existing search (links from the sidebar and Search History).
   useEffect(() => {
@@ -172,8 +201,19 @@ function FindLeadsPage() {
   const citySuggestions = countryByName(country)?.cities ?? [];
   // Matches the name the server gives a search when no list name is typed.
   const autoListName = niche.trim() && country
-    ? `${niche.trim()} — ${country}${city.trim() ? ` (${city.trim()})` : ""}${websiteFilter === "without" ? " · no website" : ""}`
+    ? `${niche.trim()} — ${country}${city.trim() ? ` (${city.trim()})` : ""}${websiteFilter === "without" && usesMaps ? " · no website" : ""}` +
+      (source === "linkedin" ? " · LinkedIn" : source === "both" ? " · Maps + LinkedIn" : "")
     : "";
+  // What is typed into Google for the LinkedIn part, e.g. site:linkedin.com/in/ ("IT Director" OR "CFO") "New York".
+  const linkedinQuery = [
+    // Google ignores site: in the browser window, so without a Serper key the query starts with "linkedin".
+    `${settings.hasSerperApiKey ? "site:linkedin.com/in/" : "linkedin"} (${(jobTitles.length ? jobTitles : ["CEO", "Founder", "Owner"]).map((t) => `"${t}"`).join(" OR ")})`,
+    city.trim() || country ? `"${city.trim() || country}"` : "",
+    niche.trim(),
+    keyword.trim(),
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   function validate(): boolean {
     const next: Record<string, string> = {};
@@ -200,13 +240,19 @@ function FindLeadsPage() {
         maxResults: Number(maxResults),
         contactTypes,
         websiteFilter,
+        sources: (source === "both" ? ["maps", "linkedin"] : [source]) as SearchSourceKind[],
+        jobTitles: usesLinkedIn ? jobTitles : [],
         autoDistributeTo: [...autoAssign],
       });
       finishedRef.current = null;
       setRun(started);
       void invalidateData();
       void navigate({ to: "/find-leads", search: { searchId: started.id }, replace: true });
-      toast.info("Search started — collecting live business listings.");
+      toast.info(
+        usesLinkedIn && !settings.hasSerperApiKey
+          ? "Search started. For LinkedIn, a Chrome window opens on the server computer; if Google asks whether you're a robot, solve it there."
+          : "Search started — collecting live business listings.",
+      );
     } catch (err) {
       if (err instanceof ApiError && err.errors) setErrors(err.errors);
       toast.error(err instanceof Error ? err.message : "Could not start the search.");
@@ -346,6 +392,92 @@ function FindLeadsPage() {
               {errors["name"] && <p className="text-xs text-destructive">{errors["name"]}</p>}
             </div>
 
+            {/* Lead source */}
+            <div className="space-y-3">
+              <Label>Lead source</Label>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {SOURCE_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => setSource(o.value)}
+                    aria-pressed={source === o.value}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      source === o.value
+                        ? "border-primary bg-primary/5 ring-1 ring-primary"
+                        : "border-border bg-card hover:bg-muted"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 text-sm font-medium">
+                      <o.icon className="h-4 w-4 text-muted-foreground" /> {o.label}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">{o.description}</span>
+                  </button>
+                ))}
+              </div>
+
+              {usesLinkedIn && (
+                <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
+                  <Label htmlFor="job-title" className="text-sm font-semibold">
+                    Job titles to find on LinkedIn
+                  </Label>
+                  <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-card px-2 py-1.5">
+                    {jobTitles.map((t) => (
+                      <span key={t} className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium">
+                        {t}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${t}`}
+                          onClick={() => setJobTitles(jobTitles.filter((x) => x !== t))}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                    <input
+                      id="job-title"
+                      value={titleDraft}
+                      onChange={(e) => setTitleDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === ",") {
+                          e.preventDefault();
+                          addTitle(titleDraft);
+                        } else if (e.key === "Backspace" && !titleDraft && jobTitles.length) {
+                          setJobTitles(jobTitles.slice(0, -1));
+                        }
+                      }}
+                      onBlur={() => titleDraft && addTitle(titleDraft)}
+                      placeholder={jobTitles.length ? "Add another…" : "e.g. IT Director, then Enter"}
+                      className="min-w-[8rem] flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TITLE_SUGGESTIONS.filter((t) => !jobTitles.includes(t)).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => addTitle(t)}
+                        className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                      >
+                        + {t}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Google search used:</p>
+                  <code className="block break-words rounded-md bg-card px-2 py-1.5 font-mono text-xs">{linkedinQuery}</code>
+                  <p className="text-xs text-muted-foreground">
+                    Each person found becomes a lead labelled LinkedIn: their company is the business, they are the
+                    contact, with their LinkedIn profile. LinkedIn doesn't show phone numbers or emails, so those stay
+                    empty{usesMaps ? " (Google Maps leads still get them)" : ""}.{" "}
+                    {settings.hasSerperApiKey
+                      ? "Searches go through your Serper API key."
+                      : "A Chrome window opens on the server computer; if Google asks whether you're a robot, solve it there. Add a Serper API key in Settings to skip this."}
+                  </p>
+                </div>
+              )}
+            </div>
+
             {/* Niche */}
             <div className="space-y-2">
               <Label htmlFor="niche">
@@ -451,8 +583,9 @@ function FindLeadsPage() {
                 </label>
               </div>
               {errors["contact"] && <p className="text-xs text-destructive">{errors["contact"]}</p>}
+              {usesMaps && (
               <div className="space-y-2 border-t border-border pt-3">
-                <p className="text-sm font-medium">Website</p>
+                <p className="text-sm font-medium">Website <span className="font-normal text-muted-foreground">(Google Maps)</span></p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   {WEBSITE_OPTIONS.map((o) => (
                     <button
@@ -482,6 +615,7 @@ function FindLeadsPage() {
                   </p>
                 )}
               </div>
+              )}
             </div>
 
             {/* Auto-assignment */}
