@@ -35,9 +35,44 @@ export async function createBackup(reason = "manual") {
   const file = path.join(backupDir(), `leadfinder-${stamp}.json.gz`);
   // Write to a temp file first so a crash never leaves a half-written backup behind.
   fs.writeFileSync(`${file}.tmp`, data);
-  fs.renameSync(`${file}.tmp`, file);
+  await moveIntoPlace(`${file}.tmp`, file);
   pruneBackups();
   return { file: path.basename(file), size: data.length, collections: names.length, documents };
+}
+
+/**
+ * Renames the finished temp file into place. On Windows an antivirus scanner or the search indexer
+ * often holds a just-written file open for a moment, which makes rename fail with EPERM/EBUSY, so
+ * retry briefly and fall back to copy + delete.
+ */
+async function moveIntoPlace(tmp, file) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      fs.renameSync(tmp, file);
+      return;
+    } catch (err) {
+      if (!["EPERM", "EBUSY", "EACCES"].includes(err.code)) throw err;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  fs.copyFileSync(tmp, file);
+  try {
+    fs.rmSync(tmp, { force: true });
+  } catch {
+    /* removed by cleanStaleTemps() next time */
+  }
+}
+
+/** Deletes temp files left behind by earlier failed or interrupted backups. */
+function cleanStaleTemps() {
+  for (const f of fs.readdirSync(backupDir())) {
+    if (!f.endsWith(".json.gz.tmp")) continue;
+    try {
+      fs.rmSync(path.join(backupDir(), f), { force: true });
+    } catch {
+      /* still locked; try again next time */
+    }
+  }
 }
 
 export function listBackups() {
@@ -64,6 +99,7 @@ function pruneBackups() {
   }
   [...days.values()].slice(0, config.backup.keepDays).forEach((f) => keep.add(f));
   for (const b of listBackups()) if (!keep.has(b.file)) fs.rmSync(path.join(backupDir(), b.file), { force: true });
+  cleanStaleTemps();
 }
 
 /** Resolves a backup name to its path, refusing anything outside the backup folder. */

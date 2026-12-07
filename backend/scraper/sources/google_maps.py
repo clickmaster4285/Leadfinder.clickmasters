@@ -177,3 +177,71 @@ async def search(query: str, max_results: int | None, control: Control, headless
                 await asyncio.wait_for(browser.close(), timeout=10)
             except Exception as exc:
                 log(f"Browser did not close cleanly: {exc!r}")
+
+
+class MapsLookup:
+    """Finds one named business on Google Maps (e.g. the company of a person found on LinkedIn).
+
+    One browser is shared by every lookup in a run; close() it when the run ends.
+    """
+
+    def __init__(self, headless: bool = True) -> None:
+        self._headless = headless
+        self._playwright = None
+        self._browser = None
+        self._results = None
+        self._details = None
+        self._consent_checked = False
+
+    async def _ensure(self) -> None:
+        if self._results:
+            return
+        self._playwright = await async_playwright().start()
+        self._browser = await self._playwright.chromium.launch(headless=self._headless)
+        context = await self._browser.new_context(
+            locale="en-US",
+            viewport={"width": 1366, "height": 900},
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+            ),
+        )
+        self._results = await context.new_page()
+        self._details = await context.new_page()
+
+    async def find(self, name: str, place: str, matches) -> dict | None:
+        """The listing for `name` near `place`, if Maps has one whose name `matches(listing_name)`."""
+        await self._ensure()
+        query = f"{name} {place}".strip()
+        try:
+            await self._results.goto(f"https://www.google.com/maps/search/{quote_plus(query)}?hl=en", wait_until="domcontentloaded")
+            if not self._consent_checked:
+                await _accept_consent(self._results)
+                self._consent_checked = True
+            try:
+                await self._results.wait_for_selector(f"{FEED}, h1.DUwDvf", timeout=15000)
+            except PlaywrightTimeout:
+                pass
+            await self._results.wait_for_timeout(1200)
+            if "/maps/place/" in self._results.url:
+                candidates = [self._results.url]
+            else:
+                candidates = (await self._results.eval_on_selector_all(LISTING_LINKS, "els => els.map(e => e.href)"))[:3]
+        except Exception as exc:
+            log(f"Maps lookup failed for {query}: {exc!r}")
+            return None
+        for href in candidates:
+            listing = await _read_listing(self._details, href)
+            if listing and matches(listing.get("name") or ""):
+                return listing
+            await self._details.wait_for_timeout(random.randint(300, 800))
+        return None
+
+    async def close(self) -> None:
+        try:
+            if self._browser:
+                await asyncio.wait_for(self._browser.close(), timeout=10)
+            if self._playwright:
+                await self._playwright.stop()
+        except Exception as exc:
+            log(f"Browser did not close cleanly: {exc!r}")

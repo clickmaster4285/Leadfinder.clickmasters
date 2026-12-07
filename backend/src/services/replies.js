@@ -149,6 +149,9 @@ export async function processMessage(sender, msg) {
 /** Checks one sender's inbox for new mail since the last check. */
 export async function checkSender(sender) {
   const client = new ImapFlow(imapConfig(sender));
+  // After connect() settles, ImapFlow reports failures (including a rejected AUTHENTICATE)
+  // with an 'error' event. With no listener, Node exits.
+  client.on("error", () => {});
   const state = sender.imapState ?? {};
   const results = { checked: 0, reply: 0, unsubscribe: 0, bounce: 0 };
   try {
@@ -183,15 +186,17 @@ export async function checkSender(sender) {
     } finally {
       lock.release();
     }
-    await client.logout();
+    if (client.usable) await client.logout();
     return results;
   } catch (err) {
-    const message = err.authenticationFailed ? "Inbox login failed — check the IMAP username and password" : err.responseText || err.message;
+    const message = err.authenticationFailed ? "Inbox login failed — check the IMAP username and password" : err.responseText || err.message || err.code || String(err) || "Unknown IMAP error";
     await Sender.updateOne({ _id: sender._id }, { $set: { "imapState.lastError": message, "imapState.lastCheckedAt": new Date() } });
-    try {
-      await client.logout();
-    } catch {
-      /* already closed */
+    if (client.usable) {
+      try {
+        await client.logout();
+      } catch {
+        /* already closed */
+      }
     }
     throw Object.assign(new Error(message), { status: 400 });
   }
@@ -207,7 +212,7 @@ async function checkAll() {
         const r = await checkSender(sender);
         if (r.reply || r.unsubscribe || r.bounce) console.log(`[replies] ${sender.fromEmail}:`, r);
       } catch (err) {
-        console.error(`[replies] ${sender.fromEmail}: ${err.message}`);
+        console.error(`[replies] ${sender.fromEmail}: ${err.message || err.code || "unknown error"}`, err.cause || "");
       }
     }
   } finally {

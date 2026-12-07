@@ -11,7 +11,7 @@ export async function logAudit(entry) {
   }
 }
 
-const SECRET_KEYS = /pass(word)?|secret|token|apikey|api_key|googleplacesapikey/i;
+const SECRET_KEYS = /pass(word)?|secret|token|apikey|api_key|googleplacesapikey|serperapikey/i;
 
 /** Request body as stored in the log: no secrets, no spreadsheets, short strings. */
 function sanitize(value, depth = 0) {

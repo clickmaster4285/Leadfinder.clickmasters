@@ -36,6 +36,11 @@ const leadSchema = new mongoose.Schema(
     // From the business website (see scraper/email_finder.py inspect_site).
     socials: { type: mongoose.Schema.Types.Mixed, default: undefined },
     audit: { type: mongoose.Schema.Types.Mixed, default: null },
+    // From LinkedIn via Google search (scraper/decision_makers.py):
+    // { name, title, linkedin, email, emailGuesses, foundAt } and { linkedin, industry, size, followers, checkedAt }.
+    decisionMaker: { type: mongoose.Schema.Types.Mixed, default: null },
+    companyInfo: { type: mongoose.Schema.Types.Mixed, default: null },
+    peopleCheckedAt: { type: Date, default: null },
     // 0–100 sales potential for web & marketing services, with the reasons (opportunity.js).
     opportunity: { type: Number, default: 0, index: true },
     opportunityReasons: { type: [String], default: undefined },

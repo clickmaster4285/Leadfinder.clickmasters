@@ -24,6 +24,7 @@ const publicJob = () =>
     updated: job.updated.size,
     emailsFound: job.emailsFound,
     phonesFound: job.phonesFound,
+    peopleFound: job.peopleFound,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     startedBy: job.startedBy,
@@ -52,7 +53,26 @@ async function applyResult(r) {
   if (realWebsite && (!lead.website || isSocialWebsite(lead.website)) && !isSocialWebsite(realWebsite)) {
     set.website = normalizeWebsite(realWebsite);
   }
+  if (r.peopleChecked) set.peopleCheckedAt = new Date();
+  if (r.decisionMaker) {
+    set.decisionMaker = { ...r.decisionMaker, foundAt: new Date() };
+    job.peopleFound++;
+    // Fill the lead's contact person when nobody has entered one by hand.
+    if (!lead.contactName) {
+      set.contactName = r.decisionMaker.name;
+      set.contactRole = r.decisionMaker.title;
+    }
+  }
+  if (r.company) {
+    set.companyInfo = { ...r.company, checkedAt: new Date() };
+    if (r.company.linkedin && !lead.socials?.linkedin) set["socials.linkedin"] = r.company.linkedin;
+  }
   for (const f of ["rating", "reviewCount", "businessStatus", "lat", "lng"]) if (r[f] != null) set[f] = r[f];
+  // Found on Google Maps for a LinkedIn lead: only fills what the lead doesn't have.
+  for (const f of ["address", "sourceUrl", "placeId"]) if (r[f] && (!lead[f] || f === "address")) set[f] = r[f];
+  if (r.emailGuesses?.length && lead.decisionMaker && !lead.decisionMaker.emailGuesses?.length) {
+    set["decisionMaker.emailGuesses"] = r.emailGuesses;
+  }
   for (const [network, url] of Object.entries(r.socials ?? {})) set[`socials.${network}`] = url;
   if (!Object.keys(set).length) return;
   await Lead.updateOne({ _id: lead._id }, { $set: set });
@@ -75,8 +95,21 @@ export function startEnrich(leads, options, startedBy) {
       wantPhone: !l.phone,
       sourceUrl: options.google && l.sourceUrl && !(options.onlyMissing && l.rating != null) ? l.sourceUrl : null,
       wantGoogle: options.google,
+      // Decision maker on LinkedIn ("only missing" skips companies already looked up).
+      wantPeople: Boolean(options.people) && !(options.onlyMissing && l.peopleCheckedAt),
+      businessName: l.businessName,
+      city: l.city,
+      // LinkedIn leads with no Google profile yet: find the company on Maps, then crawl its website.
+      // (Not when the "business" is only the person's name: Maps would match a stranger with that name.)
+      wantCompany:
+        Boolean(options.website) && l.source === "LinkedIn" && !l.sourceUrl &&
+        l.businessName.trim().toLowerCase() !== String(l.contactName ?? "").trim().toLowerCase(),
+      country: l.country,
+      contactName: l.contactName,
+      // The company's domain, for matching search results and guessing work emails.
+      companyWebsite: l.website ?? null,
     }))
-    .filter((l) => l.website || l.sourceUrl);
+    .filter((l) => l.website || l.sourceUrl || l.wantPeople || l.wantCompany);
   if (!items.length) throw Object.assign(new Error("Nothing to check — these leads are already up to date."), { status: 400 });
 
   const file = path.join(os.tmpdir(), `leadfinder-enrich-${Date.now()}.json`);
@@ -87,6 +120,7 @@ export function startEnrich(leads, options, startedBy) {
       ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !["APP_SECRET", "ADMIN_PASSWORD"].includes(k))),
       PYTHONUNBUFFERED: "1",
       PYTHONIOENCODING: "utf-8",
+      SERPER_API_KEY: options.serperApiKey ?? "",
     },
     windowsHide: true,
   });
@@ -102,6 +136,7 @@ export function startEnrich(leads, options, startedBy) {
     updated: new Set(),
     emailsFound: 0,
     phonesFound: 0,
+    peopleFound: 0,
     startedAt: new Date(),
     finishedAt: null,
     startedBy,
@@ -136,9 +171,13 @@ export function startEnrich(leads, options, startedBy) {
     queue = queue.then(async () => {
       const ids = [...current.updated];
       if (ids.length) await Promise.all([refreshScores({ _id: { $in: ids } }), refreshKeys({ _id: { $in: ids } })]);
-      current.status = current.cancelled ? "cancelled" : code === 0 ? "completed" : "failed";
+      current.status = current.cancelled ? "cancelled" : code === 0 && !current.error ? "completed" : "failed";
       current.finishedAt = new Date();
-      if (current.status === "completed") current.statusText = `Done — ${ids.length} leads updated, ${current.emailsFound} new emails, ${current.phonesFound} new phone numbers.`;
+      if (current.status === "completed") {
+        current.statusText = `Done — ${ids.length} leads updated, ${current.emailsFound} new emails, ${current.phonesFound} new phone numbers`;
+        current.statusText += current.peopleFound ? `, ${current.peopleFound} decision makers found.` : ".";
+      }
+      if (current.status === "failed" && current.error && code === 0) current.error += ` (${ids.length} leads updated before it stopped.)`;
       if (current.status === "failed") current.statusText = current.error ?? `Stopped with code ${code}`;
       fs.rmSync(file, { force: true });
     });

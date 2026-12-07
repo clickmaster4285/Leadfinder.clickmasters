@@ -8,6 +8,7 @@ import {
   Check,
   CircleDollarSign,
   Globe,
+  Linkedin,
   Loader2,
   Mail,
   MapPin,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LeadSourceLabel } from "@/components/LeadSourceLabel";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -43,6 +45,7 @@ import {
   WhatsAppStatusMenu,
 } from "@/components/LeadQuickActions";
 import { DetailRow } from "@/components/DetailRow";
+import { DecisionMakerCard } from "@/components/DecisionMakerCard";
 import { EmptyState } from "@/components/EmptyState";
 import { LeadFormDialog } from "@/components/LeadFormDialog";
 import { InsightsCard, OpportunityBadge, RatingBadge } from "@/components/LeadInsights";
@@ -161,6 +164,7 @@ function LeadPage() {
             <h2 className="font-display text-xl font-bold">
               <PinnedMark pinned={lead.pinned} /> {lead.businessName}
             </h2>
+            <LeadSourceLabel source={lead.source} />
             <StageBadge stage={lead.stage} />
             <PriorityMenu
               priority={lead.priority}
@@ -289,6 +293,8 @@ function LeadPage() {
 
           <InsightsCard lead={lead} />
 
+          <DecisionMakerCard lead={lead} />
+
           <Card className="card-shadow rounded-xl">
             <CardHeader>
               <CardTitle className="font-display text-base font-semibold">Contact</CardTitle>
@@ -299,6 +305,14 @@ function LeadPage() {
                 label={lead.contactRole ? `Contact · ${lead.contactRole}` : "Contact person"}
                 value={lead.contactName}
               />
+              {lead.decisionMaker?.linkedin && (
+                <DetailRow
+                  icon={Linkedin}
+                  label="LinkedIn profile"
+                  value={lead.decisionMaker.linkedin}
+                  href={lead.decisionMaker.linkedin}
+                />
+              )}
               <DetailRow
                 icon={Phone}
                 label="Phone"

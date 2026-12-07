@@ -18,6 +18,8 @@ export const LEAD_FIELDS: LeadField[] = [
   { key: "website", label: "Website", get: (l) => l.website ?? "" },
   { key: "googleProfile", label: "Google Business Profile", get: (l) => l.sourceUrl ?? "" },
   { key: "contactName", label: "Contact Person", get: (l) => l.contactName ?? "" },
+  { key: "contactRole", label: "Contact Role", get: (l) => l.contactRole ?? "" },
+  { key: "contactLinkedin", label: "Contact LinkedIn Profile", get: (l) => l.decisionMaker?.linkedin ?? "" },
   { key: "stage", label: "Stage", get: (l) => l.stage },
   { key: "priority", label: "Priority", get: (l) => l.priority },
   { key: "dealValue", label: "Deal Value", get: (l) => (l.dealValue != null ? String(l.dealValue) : "") },
@@ -30,12 +32,12 @@ export const LEAD_FIELDS: LeadField[] = [
   { key: "reviewCount", label: "Google Reviews", get: (l) => (l.reviewCount != null ? String(l.reviewCount) : "") },
   { key: "facebook", label: "Facebook", get: (l) => l.socials?.facebook ?? "" },
   { key: "instagram", label: "Instagram", get: (l) => l.socials?.instagram ?? "" },
-  { key: "linkedin", label: "LinkedIn", get: (l) => l.socials?.linkedin ?? "" },
+  { key: "linkedin", label: "Company LinkedIn", get: (l) => l.socials?.linkedin ?? "" },
   { key: "source", label: "Data Source", get: (l) => l.source },
   { key: "dateAdded", label: "Date Added", get: (l) => l.dateAdded.slice(0, 10) },
 ];
 
-export const DEFAULT_EXPORT_FIELD_KEYS = ["businessName", "category", "country", "city", "address", "phone", "email", "website", "googleProfile", "dateAdded"];
+export const DEFAULT_EXPORT_FIELD_KEYS = ["businessName", "category", "country", "city", "address", "phone", "email", "website", "googleProfile", "contactName", "contactLinkedin", "dateAdded"];
 
 function buildRows(leads: Lead[], fieldKeys: string[]): Record<string, string>[] {
   const fields = LEAD_FIELDS.filter((f) => fieldKeys.includes(f.key));

@@ -23,7 +23,7 @@ import {
 import { CampaignStatusBadge, createCampaignDraft } from "@/components/CampaignStatusBadge";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
-import { queryKeys, useCampaigns, useSenders } from "@/hooks/queries";
+import { queryKeys, useCampaigns, useAuth, useSenders } from "@/hooks/queries";
 import { api } from "@/lib/api";
 import { formatNumber, relativeTime } from "@/utils/format";
 import type { Campaign } from "@/types";
@@ -48,6 +48,7 @@ function CampaignsPage() {
   const qc = useQueryClient();
   const { data: campaigns, isPending } = useCampaigns();
   const { data: senders } = useSenders();
+  const { isAdmin } = useAuth();
   const [creating, setCreating] = useState(false);
   const [toDelete, setToDelete] = useState<Campaign | null>(null);
 
@@ -96,7 +97,7 @@ function CampaignsPage() {
           <AlertTriangle className="h-4 w-4 text-warning-foreground" />
           <span className="flex-1">Connect a mailbox before you can send.</span>
           <Button asChild size="sm" variant="outline">
-            <Link to="/email-setup">Set up email</Link>
+            <Link to={isAdmin ? "/email-setup" : "/account"}>{isAdmin ? "Set up email" : "Connect your mailbox"}</Link>
           </Button>
         </div>
       )}

@@ -41,7 +41,7 @@ const SOURCE_OPTIONS: { value: LeadSource; label: string; description: string; i
   { value: "google_places", label: "Google Places API", description: "Official and fast. Billed by Google per request; max 60 results per search.", icon: Globe },
 ];
 
-type Draft = Omit<AppSettings, "hasPlacesApiKey" | "placesApiKeyHint">;
+type Draft = Omit<AppSettings, "hasPlacesApiKey" | "placesApiKeyHint" | "hasSerperApiKey" | "serperApiKeyHint">;
 
 const CURRENCIES = ["USD", "EUR", "GBP", "PKR", "INR", "AED", "SAR", "CAD", "AUD"];
 
@@ -56,6 +56,7 @@ function SettingsPage() {
 
   const [draft, setDraft] = useState<Draft>(settings);
   const [apiKey, setApiKey] = useState("");
+  const [serperKey, setSerperKey] = useState("");
   const [confirmWipe, setConfirmWipe] = useState(false);
 
   useEffect(() => {
@@ -81,6 +82,16 @@ function SettingsPage() {
       await update.mutateAsync({ googlePlacesApiKey: value });
       setApiKey("");
       toast.success(value ? "API key saved." : "API key removed.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update the API key.");
+    }
+  }
+
+  async function saveSerperKey(value: string | null) {
+    try {
+      await update.mutateAsync({ serperApiKey: value });
+      setSerperKey("");
+      toast.success(value ? "Serper API key saved." : "Serper API key removed.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update the API key.");
     }
@@ -162,6 +173,47 @@ function SettingsPage() {
             {draft.leadSource === "google_places" && !settings.hasPlacesApiKey && (
               <p className="text-xs text-destructive">Searches will fail until a key is saved (unless one is set in backend/.env).</p>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* LinkedIn search */}
+      <Card className="card-shadow rounded-xl">
+        <CardHeader>
+          <CardTitle className="font-display text-base font-semibold">LinkedIn search</CardTitle>
+          <CardDescription>
+            LinkedIn leads and "Find CEO" search Google for LinkedIn profiles, e.g. site:linkedin.com/in/ ("IT
+            Director" OR "CFO") "New York".
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
+            <Label htmlFor="serper-key" className="flex items-center gap-2 text-sm font-semibold">
+              <KeyRound className="h-4 w-4" /> Serper API key <span className="font-normal text-muted-foreground">(optional)</span>
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              {settings.hasSerperApiKey
+                ? `A key ending in ${settings.serperApiKeyHint?.slice(-4)} is saved. Google is searched through serper.dev: no browser window and no robot checks.`
+                : "No key saved, so a Chrome window opens on the server computer to search Google, and you solve any \"I'm not a robot\" check in it. With a key from serper.dev (about 2,500 free searches at sign-up) searches run in the background instead."}
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="serper-key"
+                type="password"
+                autoComplete="off"
+                value={serperKey}
+                onChange={(e) => setSerperKey(e.target.value)}
+                placeholder={settings.serperApiKeyHint ?? "Paste your serper.dev API key"}
+              />
+              <Button variant="outline" disabled={!serperKey.trim() || update.isPending} onClick={() => saveSerperKey(serperKey.trim())}>
+                Save key
+              </Button>
+              {settings.hasSerperApiKey && (
+                <Button variant="ghost" disabled={update.isPending} onClick={() => saveSerperKey(null)}>
+                  Remove
+                </Button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>

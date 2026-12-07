@@ -6,7 +6,11 @@ import { Sender } from "../models/Sender.js";
 import { renderEmail, resolveAudience, sendMail, smtpError, unknownFields } from "../services/email.js";
 import { isBlankBody } from "../services/emailHtml.js";
 import { recordReply } from "../services/replies.js";
-import { isAdmin, requirePermission, scoped } from "../services/access.js";
+import { isAdmin, requirePermission, scoped, senderScope } from "../services/access.js";
+
+/** A mailbox `user` may send from (team mailboxes and their own; any for admins), or null. */
+const findUsableSender = (user, id) =>
+  mongoose.isValidObjectId(id) ? Sender.findOne({ _id: id, ...senderScope(user) }) : null;
 
 /** A campaign the user may open: their own, or any for admins. */
 const findCampaign = (req) => Campaign.findOne({ _id: req.params.id, ...(isAdmin(req.user) ? {} : { createdBy: req.user._id }) });
@@ -40,9 +44,9 @@ function cleanOptions(options = {}) {
 }
 
 /** Applies editable draft fields from a request body. */
-function applyDraft(campaign, body) {
+async function applyDraft(campaign, body, user) {
   if ("name" in body) campaign.name = String(body.name ?? "").trim() || "Untitled campaign";
-  if ("senderId" in body) campaign.senderId = mongoose.isValidObjectId(body.senderId) ? body.senderId : null;
+  if ("senderId" in body) campaign.senderId = (await findUsableSender(user, body.senderId))?._id ?? null;
   if ("subject" in body) campaign.subject = String(body.subject ?? "");
   if ("body" in body) campaign.body = String(body.body ?? "");
   if ("audience" in body) campaign.audience = cleanAudience(body.audience);
@@ -73,7 +77,7 @@ campaignsRouter.get("/", async (req, res) => {
 
 campaignsRouter.post("/", async (req, res) => {
   const campaign = new Campaign({ name: "Untitled campaign", createdBy: req.user._id });
-  applyDraft(campaign, req.body ?? {});
+  await applyDraft(campaign, req.body ?? {}, req.user);
   await campaign.save();
   res.status(201).json(campaign);
 });
@@ -100,7 +104,7 @@ campaignsRouter.post("/audience", async (req, res) => {
 campaignsRouter.post("/preview", async (req, res) => {
   const body = req.body ?? {};
   const [sender, lead] = await Promise.all([
-    mongoose.isValidObjectId(body.senderId) ? Sender.findById(body.senderId) : null,
+    findUsableSender(req.user, body.senderId),
     sampleLead(body.leadId, body.audience, body.options, req.user),
   ]);
   res.json({
@@ -113,7 +117,7 @@ campaignsRouter.post("/preview", async (req, res) => {
 // Sends one rendered email (using a sample lead's data) to the given address.
 campaignsRouter.post("/test", async (req, res) => {
   const body = req.body ?? {};
-  const sender = mongoose.isValidObjectId(body.senderId) ? await Sender.findById(body.senderId) : null;
+  const sender = await findUsableSender(req.user, body.senderId);
   if (!sender) return res.status(400).json({ error: "Choose a sender account first." });
   const to = String(body.to ?? "").trim();
   if (!EMAIL_RE.test(to)) return res.status(400).json({ error: "Enter a valid address to send the test to." });
@@ -144,7 +148,7 @@ campaignsRouter.put("/:id", async (req, res) => {
   }
   const body = { ...req.body };
   if (campaign.status === "paused") delete body.audience;
-  applyDraft(campaign, body);
+  await applyDraft(campaign, body, req.user);
   await campaign.save();
   res.json(campaign);
 });
@@ -164,7 +168,7 @@ campaignsRouter.post("/:id/start", async (req, res) => {
   if (campaign.status !== "draft") return res.status(409).json({ error: "This campaign has already been started." });
 
   const errors = {};
-  const sender = campaign.senderId ? await Sender.findById(campaign.senderId) : null;
+  const sender = campaign.senderId ? await findUsableSender(req.user, campaign.senderId) : null;
   if (!sender) errors.senderId = "Choose a sender account.";
   if (!campaign.subject.trim()) errors.subject = "Enter a subject line.";
   if (isBlankBody(campaign.body)) errors.body = "Write the email body.";

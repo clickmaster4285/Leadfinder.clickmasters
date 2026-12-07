@@ -1,4 +1,5 @@
 import type {
+  SearchSourceKind,
   Activity,
   AppNotification,
   ReportData,
@@ -129,6 +130,10 @@ export interface NewSearchInput {
   maxResults: number;
   contactTypes: SearchRecord["contactTypes"];
   websiteFilter: WebsiteFilter;
+  /** Google Maps, LinkedIn (people found through Google search) or both. */
+  sources: SearchSourceKind[];
+  /** LinkedIn: job titles to look for, e.g. ["IT Director", "CFO"]. */
+  jobTitles: string[];
   /** Admin: hand each new lead to these staff in turn. */
   autoDistributeTo?: string[];
 }
@@ -173,6 +178,8 @@ export const api = {
   deleteLead: (id: string) => request<void>(`/leads/${id}`, json("DELETE")),
   deleteLeads: (ids: string[]) =>
     request<{ deleted: number }>("/leads/bulk-delete", json("POST", { ids })),
+  deleteMatchingLeads: (query: LeadQuery) =>
+    request<{ deleted: number }>("/leads/delete-matching", json("POST", { confirm: true, query })),
   deleteAllLeads: () => request<{ deleted: number }>("/leads?confirm=true", json("DELETE")),
   getLead: (id: string) => request<LeadDetail>(`/leads/${id}`),
   createLead: (input: LeadInput) => request<Lead>("/leads", json("POST", input)),
@@ -274,6 +281,8 @@ export const api = {
     query?: LeadQuery;
     website?: boolean;
     google?: boolean;
+    /** Find the CEO / founder on LinkedIn (through Google search). */
+    people?: boolean;
     onlyMissing?: boolean;
   }) => request<EnrichJob>("/leads/enrich", json("POST", input)),
   cancelEnrich: () => request<EnrichJob>("/leads/enrich/cancel", json("POST")),

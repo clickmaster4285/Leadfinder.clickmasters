@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, ExternalLink, FileSpreadsheet, FileText, Loader2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LinkedInProfileLink } from "@/components/LinkedInProfileLink";
+import { LeadSourceLabel } from "@/components/LeadSourceLabel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MissingBadge } from "@/components/StatusBadge";
 import { queryKeys, useLeads } from "@/hooks/queries";
@@ -114,7 +116,14 @@ export function LeadResultsTable({ searchId, scope, live }: { searchId: string; 
               <TableRow key={l.id}>
                 <TableCell className="pl-3 text-xs text-muted-foreground">{(page - 1) * PAGE_SIZE + i + 1}</TableCell>
                 <TableCell className="min-w-[12rem]">
-                  <p className="font-medium text-foreground">{l.businessName}</p>
+                  <p className="font-medium text-foreground">
+                    {l.businessName} <LeadSourceLabel source={l.source} className="ml-1 align-middle" />
+                  </p>
+                  {(l.source === "LinkedIn" || l.decisionMaker) && l.contactName && (
+                    <p className="text-xs text-foreground/80">
+                      {[l.contactName, l.contactRole].filter(Boolean).join(" · ")} <LinkedInProfileLink lead={l} />
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">{[l.category, l.city].filter(Boolean).join(" · ")}</p>
                 </TableCell>
                 <TableCell className="whitespace-nowrap">

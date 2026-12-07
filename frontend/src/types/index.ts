@@ -57,9 +57,32 @@ export interface Lead {
   // From the business website
   socials?: Partial<Record<SocialNetwork, string>>;
   audit?: WebsiteAudit | null;
+  // From LinkedIn, found through Google search
+  decisionMaker?: DecisionMaker | null;
+  companyInfo?: CompanyInfo | null;
+  peopleCheckedAt?: string | null;
   /** 0–100 sales potential for web & marketing services. */
   opportunity?: number;
   opportunityReasons?: string[];
+}
+
+export interface DecisionMaker {
+  name: string;
+  title: string;
+  linkedin: string;
+  /** Found in the search results (rare). */
+  email: string | null;
+  /** Common work-email patterns for the name — unverified. */
+  emailGuesses?: string[];
+  foundAt?: string;
+}
+
+export interface CompanyInfo {
+  linkedin: string;
+  industry: string | null;
+  size: string | null;
+  followers: string | null;
+  checkedAt?: string;
 }
 
 export type BusinessStatus = "open" | "closed_temporarily" | "closed_permanently";
@@ -169,6 +192,9 @@ export interface PipelineColumn {
 
 export type SearchStatus = "completed" | "running" | "paused" | "cancelled" | "failed";
 
+/** Where a search collects leads: Google Maps businesses, or people on LinkedIn (through Google search). */
+export type SearchSourceKind = "maps" | "linkedin";
+
 export interface SearchRecord {
   id: string;
   name: string;
@@ -180,6 +206,8 @@ export interface SearchRecord {
   contactTypes: ContactType[];
   onlyWithWebsites: boolean;
   websiteFilter: WebsiteFilter;
+  sources?: SearchSourceKind[];
+  jobTitles?: string[];
   /** The WhatsApp template an admin chose for this campaign's leads. */
   whatsappTemplateId?: string | null;
   /** Staff who receive this search's new leads in turn. */
@@ -232,11 +260,16 @@ export interface AppSettings {
   leadSource: LeadSource;
   hasPlacesApiKey: boolean;
   placesApiKeyHint: string | null;
+  hasSerperApiKey?: boolean;
+  serperApiKeyHint?: string | null;
 }
 
 /** Fields the Settings page can change; the Places key is write-only. */
-export type SettingsUpdate = Partial<Omit<AppSettings, "hasPlacesApiKey" | "placesApiKeyHint">> & {
+export type SettingsUpdate = Partial<
+  Omit<AppSettings, "hasPlacesApiKey" | "placesApiKeyHint" | "hasSerperApiKey" | "serperApiKeyHint">
+> & {
   googlePlacesApiKey?: string | null;
+  serperApiKey?: string | null;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -315,6 +348,8 @@ export interface LeadQuery {
   assignedTo?: string | undefined;
   stage?: LeadStage[] | undefined;
   tag?: string | undefined;
+  /** maps (Google Maps / Places) | linkedin | other (imports, manual) */
+  source?: "maps" | "linkedin" | "other" | undefined;
   priority?: LeadPriority | undefined;
   has?: ContactType[] | undefined;
   missing?: ContactType[] | undefined;
@@ -345,6 +380,9 @@ export interface LeadFacets {
 
 export interface Sender {
   id: string;
+  /** null = a team mailbox; otherwise the staff member whose personal mailbox this is. */
+  ownerId: string | null;
+  owner?: { id: string; name: string; email: string };
   label: string;
   fromName: string;
   fromEmail: string;
@@ -368,8 +406,10 @@ export interface Sender {
 }
 
 /** `password` is write-only: leave it empty when editing to keep the stored one. */
-export type SenderInput = Omit<Sender, "id" | "hasPassword" | "imap" | "imapState"> & {
+export type SenderInput = Omit<Sender, "id" | "ownerId" | "owner" | "hasPassword" | "imap" | "imapState"> & {
   password?: string;
+  /** Admins only: add it as their own mailbox instead of a team one. */
+  personal?: boolean;
   imap?: {
     enabled: boolean;
     host: string;
@@ -650,6 +690,7 @@ export interface EnrichJob {
   updated: number;
   emailsFound: number;
   phonesFound?: number;
+  peopleFound?: number;
   startedAt: string;
   finishedAt: string | null;
   startedBy: string;

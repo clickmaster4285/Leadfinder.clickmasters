@@ -38,6 +38,7 @@ settingsRouter.put("/", requireAdmin, async (req, res) => {
   }
   // null/"" clears the stored key; a string sets it; absent leaves it unchanged.
   if ("googlePlacesApiKey" in body) settings.googlePlacesApiKey = encryptSecret(String(body.googlePlacesApiKey ?? "").trim());
+  if ("serperApiKey" in body) settings.serperApiKey = encryptSecret(String(body.serperApiKey ?? "").trim());
 
   try {
     await settings.save();

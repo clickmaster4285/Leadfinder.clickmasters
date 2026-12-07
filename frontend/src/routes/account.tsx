@@ -2,16 +2,18 @@ import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, Laptop, Loader2, LogOut, Save, ShieldCheck, Smartphone } from "lucide-react";
+import { Inbox, KeyRound, Laptop, Loader2, LogOut, Plus, Save, ShieldCheck, Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PasswordHint, PasswordInput, useSignOut } from "@/components/AuthGate";
-import { queryKeys, useAuth, useSessions } from "@/hooks/queries";
+import { SenderCard, SenderDialog } from "@/components/MailboxSettings";
+import { queryKeys, useAuth, useSenders, useSessions } from "@/hooks/queries";
 import { ApiError, api } from "@/lib/api";
 import { formatDate, relativeTime } from "@/utils/format";
+import type { Sender } from "@/types";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "My account — ClickMasters Lead Finder" }] }),
@@ -34,6 +36,7 @@ function AccountPage() {
         </p>
       </div>
       <ProfileCard />
+      <MailboxCard />
       {/* Staff keep the password their admin gave them; only admins change their own here. */}
       {user.role === "admin" ? <PasswordCard /> : <ManagedPasswordCard />}
       <SessionsCard />
@@ -347,6 +350,58 @@ function SessionsCard() {
           </ul>
         )}
       </CardContent>
+    </Card>
+  );
+}
+
+/** The user's own mailboxes: connect one to send campaigns from your own address. */
+function MailboxCard() {
+  const { user, can } = useAuth();
+  const { data: senders = [], isPending } = useSenders();
+  const [editing, setEditing] = useState<Sender | "new" | null>(null);
+  if (!user || !can("campaigns")) return null;
+  const mine = senders.filter((s) => s.ownerId === user.id);
+
+  return (
+    <Card className="card-shadow rounded-xl">
+      <CardHeader className="flex flex-row items-start justify-between gap-3">
+        <div>
+          <CardTitle className="flex items-center gap-2 font-display text-base font-semibold">
+            <Inbox className="h-4 w-4" /> My mailbox
+          </CardTitle>
+          <CardDescription>
+            Connect your own Gmail, Outlook, Zoho or work mailbox so your campaigns go out from
+            your address and replies come back to you. Only you and admins can use it.
+          </CardDescription>
+        </div>
+        {mine.length > 0 && (
+          <Button size="sm" variant="outline" onClick={() => setEditing("new")}>
+            <Plus className="h-4 w-4" /> Add
+          </Button>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {isPending ? (
+          <div className="flex justify-center py-4 text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" />
+          </div>
+        ) : mine.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border px-4 py-3">
+            <p className="text-sm text-muted-foreground">No mailbox connected yet.</p>
+            <Button size="sm" onClick={() => setEditing("new")}>
+              <Plus className="h-4 w-4" /> Connect mailbox
+            </Button>
+          </div>
+        ) : (
+          mine.map((s) => <SenderCard key={s.id} sender={s} onEdit={() => setEditing(s)} />)
+        )}
+      </CardContent>
+      <SenderDialog
+        open={editing !== null}
+        onOpenChange={(open) => !open && setEditing(null)}
+        sender={editing === "new" ? null : editing}
+        personal
+      />
     </Card>
   );
 }

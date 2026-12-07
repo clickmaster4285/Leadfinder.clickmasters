@@ -13,6 +13,9 @@ import { deleteLeads, logActivity, setStage } from "../services/crm.js";
 import { DEFAULT_MATCH_ON, findDuplicateGroups, mergeLeads } from "../services/dedupe.js";
 import { cancelEnrich, currentEnrichJob, startEnrich } from "../services/enrichRunner.js";
 import { normalizeWebsite } from "../services/website.js";
+import { config } from "../config.js";
+import { getSettings } from "../models/Settings.js";
+import { decryptSecret } from "../services/security.js";
 
 export const leadsRouter = Router();
 
@@ -72,6 +75,10 @@ export function leadFilter(query) {
   if (query.city) filter.city = String(query.city);
   if (query.category) filter.category = String(query.category);
   if (query.tag) filter.tags = String(query.tag);
+  // ?source=maps (Google Maps / Places) | linkedin | other (imports, manual)
+  if (query.source === "maps") filter.source = { $in: ["Google Maps", "Google Places API"] };
+  else if (query.source === "linkedin") filter.source = "LinkedIn";
+  else if (query.source === "other") filter.source = { $nin: ["Google Maps", "Google Places API", "LinkedIn"] };
   // "none" = unassigned; otherwise a user id ("me" is resolved by the route).
   if (query.assignedTo === "none") filter.assignedTo = null;
   else if (query.assignedTo && mongoose.isValidObjectId(query.assignedTo)) {
@@ -94,7 +101,7 @@ export function leadFilter(query) {
   const minOpportunity = Number(query.minOpportunity);
   if (minOpportunity > 0) filter.opportunity = { $gte: minOpportunity };
   // Hide businesses Google lists as permanently closed.
-  if (query.hideClosed === "true") filter.businessStatus = { $ne: "closed_permanently" };
+  if (query.hideClosed === "true" || query.hideClosed === true) filter.businessStatus = { $ne: "closed_permanently" };
   // Every lead a search found, including ones an earlier search had already saved.
   // Cast explicitly so the filter also works in aggregation pipelines.
   if (query.searchId && mongoose.isValidObjectId(query.searchId)) {
@@ -329,12 +336,18 @@ leadsRouter.post("/enrich", async (req, res) => {
   const body = req.body ?? {};
   const ids = Array.isArray(body.ids) ? body.ids.filter((id) => mongoose.isValidObjectId(id)) : [];
   const filter = scoped(req.user, ids.length ? { _id: { $in: ids } } : leadFilter(queryOf(req, body.query ?? {})));
-  const leads = await Lead.find(filter, { website: 1, sourceUrl: 1, email: 1, phone: 1, rating: 1, audit: 1 }).limit(5000);
+  const leads = await Lead.find(filter, { website: 1, sourceUrl: 1, email: 1, phone: 1, rating: 1, audit: 1, businessName: 1, city: 1, peopleCheckedAt: 1, source: 1, country: 1, contactName: 1, decisionMaker: 1 }).limit(5000);
   try {
     res.status(201).json(
       startEnrich(
         leads,
-        { website: body.website !== false, google: body.google !== false, onlyMissing: body.onlyMissing !== false },
+        {
+          website: body.website !== false,
+          google: body.google !== false,
+          people: body.people === true,
+          onlyMissing: body.onlyMissing !== false,
+          serperApiKey: decryptSecret((await getSettings()).serperApiKey) || config.serperApiKey,
+        },
         req.user.name,
       ),
     );
@@ -388,6 +401,19 @@ leadsRouter.post("/bulk-delete", requireAdmin, async (req, res) => {
   if (!ids.length) return res.status(400).json({ error: "No lead ids given" });
   const deleted = await deleteLeads({ _id: { $in: ids } });
   res.locals.audit = { label: `Deleted ${deleted} lead${deleted === 1 ? "" : "s"}` };
+  res.json({ deleted });
+});
+
+// Deletes every lead matching the same filters as the All Leads page (every page, not one screen).
+// Refuses an empty filter so this cannot wipe the workspace; that is DELETE /leads?confirm=true.
+leadsRouter.post("/delete-matching", requireAdmin, async (req, res) => {
+  if (req.body?.confirm !== true) return res.status(400).json({ error: "Confirm the delete." });
+  const filter = leadFilter(queryOf(req, req.body?.query ?? {}));
+  if (!Object.keys(filter).length) {
+    return res.status(400).json({ error: "Choose a filter first, or use delete all." });
+  }
+  const deleted = await deleteLeads(scoped(req.user, filter));
+  res.locals.audit = { label: `Deleted ${deleted} leads matching a filter` };
   res.json({ deleted });
 });
 

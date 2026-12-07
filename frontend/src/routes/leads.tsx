@@ -21,6 +21,7 @@ import {
   Megaphone,
   MessageCircle,
   Sparkles,
+  UserSearch,
   Shuffle,
   UserPlus,
   MoreHorizontal,
@@ -38,6 +39,8 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LinkedInProfileLink } from "@/components/LinkedInProfileLink";
+import { LeadSourceLabel } from "@/components/LeadSourceLabel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -91,6 +94,7 @@ import {
   useLeads,
   useSearches,
   useSettings,
+  useStats,
   useUsers,
 } from "@/hooks/queries";
 import { api } from "@/lib/api";
@@ -117,6 +121,7 @@ interface LeadsSearch {
   assignedTo?: string | undefined;
   stage?: string | undefined;
   tag?: string | undefined;
+  source?: "maps" | "linkedin" | "other" | undefined;
   has?: string | undefined;
   missing?: string | undefined;
   minRating?: number | undefined;
@@ -159,6 +164,9 @@ export const Route = createFileRoute("/leads")({
         : undefined,
       stage: str(params["stage"]),
       tag: str(params["tag"]),
+      source: ["maps", "linkedin", "other"].includes(str(params["source"]) ?? "")
+        ? (params["source"] as LeadsSearch["source"])
+        : undefined,
       has: str(params["has"]),
       missing: str(params["missing"]),
       minRating: Number(params["minRating"]) > 0 ? Number(params["minRating"]) : undefined,
@@ -181,12 +189,20 @@ export const Route = createFileRoute("/leads")({
 const ALL = "__all__";
 const OPEN_STAGES = "new,contacted,qualified,proposal";
 
+/** What the confirm dialog is about to remove. */
+type PendingDelete =
+  | { mode: "ids"; ids: string[] }
+  | { mode: "filtered" }
+  | { mode: "lost" }
+  | { mode: "all" };
+
 function LeadsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/leads" });
   const qc = useQueryClient();
   const invalidateData = useInvalidateData();
   const { settings } = useSettings();
+  const { data: stats } = useStats();
   const { isAdmin, can, user } = useAuth();
   const { data: staff = [] } = useUsers(isAdmin);
   const ownerName = (l: Lead) => {
@@ -222,6 +238,7 @@ function LeadsPage() {
     whatsapp: search.whatsapp,
     stage: stages,
     tag: search.tag,
+    source: search.source,
     has,
     missing: search.missing === "website" ? ["website"] : undefined,
     minRating: search.minRating,
@@ -241,7 +258,7 @@ function LeadsPage() {
   const [adding, setAdding] = useState(false);
   const [bulkTag, setBulkTag] = useState("");
   const [distributing, setDistributing] = useState<DistributeTarget | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
   const [exporting, setExporting] = useState(false);
   async function quickUpdate(id: string, patch: LeadInput, success: string) {
     try {
@@ -301,6 +318,7 @@ function LeadsPage() {
     search.searchId ||
     search.stage ||
     search.tag ||
+    search.source ||
     search.missing ||
     search.importId ||
     search.minRating ||
@@ -350,12 +368,29 @@ function LeadsPage() {
   async function confirmDelete() {
     if (!pendingDelete) return;
     try {
-      if (pendingDelete.length === 1) await api.deleteLead(pendingDelete[0]!);
-      else await api.deleteLeads(pendingDelete);
+      let deleted = 0;
+      if (pendingDelete.mode === "ids") {
+        if (pendingDelete.ids.length === 1) {
+          await api.deleteLead(pendingDelete.ids[0]!);
+          deleted = 1;
+        } else {
+          deleted = (await api.deleteLeads(pendingDelete.ids)).deleted;
+        }
+      } else if (pendingDelete.mode === "all") {
+        deleted = (await api.deleteAllLeads()).deleted;
+      } else if (pendingDelete.mode === "lost") {
+        deleted = (await api.deleteMatchingLeads({ stage: ["lost"] })).deleted;
+      } else {
+        const { page: _page, limit: _limit, sort: _sort, ...filters } = query;
+        deleted = (await api.deleteMatchingLeads(filters)).deleted;
+      }
       toast.success(
-        `${pendingDelete.length === 1 ? "Lead" : `${pendingDelete.length} leads`} deleted.`,
+        deleted === 0
+          ? "No matching leads to delete."
+          : `${formatNumber(deleted)} lead${deleted === 1 ? "" : "s"} deleted.`,
       );
       setSelected(new Set());
+      if (pendingDelete.mode !== "ids" && page > 1) void setSearch({ page: undefined }, false);
       void invalidateData();
       void qc.invalidateQueries({ queryKey: queryKeys.leadFacets });
     } catch (err) {
@@ -403,10 +438,18 @@ function LeadsPage() {
   }
 
   const { page: _pg, limit: _lim, sort: _so, ...enrichQuery } = query;
-  async function runEnrich(input: { ids?: string[]; query?: LeadQuery }) {
+  async function runEnrich(input: { ids?: string[]; query?: LeadQuery }, people = false) {
     try {
-      const job = await api.startEnrich({ ...input, onlyMissing: true });
-      toast.success(`Checking ${formatNumber(job.leads)} leads in the background.`);
+      const job = await api.startEnrich({
+        ...input,
+        onlyMissing: true,
+        ...(people ? { website: false, google: false, people: true } : {}),
+      });
+      toast.success(
+        people
+          ? `Looking up decision makers for ${formatNumber(job.leads)} leads. If Google asks whether you're a robot, solve it in the Chrome window that opens.`
+          : `Checking ${formatNumber(job.leads)} leads in the background.`,
+      );
       void qc.invalidateQueries({ queryKey: queryKeys.enrich });
       setSelected(new Set());
     } catch (err) {
@@ -482,6 +525,10 @@ function LeadsPage() {
                 <Sparkles className="h-4 w-4" /> Check websites & Google ratings for these{" "}
                 {formatNumber(total)} leads
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => runEnrich({ query: enrichQuery }, true)}>
+                <UserSearch className="h-4 w-4" /> Find CEOs / decision makers on LinkedIn for these{" "}
+                {formatNumber(total)} leads
+              </DropdownMenuItem>
               {isAdmin && (
                 <DropdownMenuItem
                   onClick={() => setDistributing({ query: enrichQuery, label: scope })}
@@ -510,6 +557,39 @@ function LeadsPage() {
                 <FileUp className="h-4 w-4" /> Import
               </Link>
             </Button>
+          )}
+          {isAdmin && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Trash2 className="h-4 w-4" /> Delete
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuItem
+                  disabled={selected.size === 0}
+                  onClick={() => setPendingDelete({ mode: "ids", ids: [...selected] })}
+                >
+                  <Trash2 className="h-4 w-4" /> Delete selected ({selected.size})
+                </DropdownMenuItem>
+                {filtersActive && total > 0 && (
+                  <DropdownMenuItem onClick={() => setPendingDelete({ mode: "filtered" })}>
+                    <Trash2 className="h-4 w-4" /> Delete matching filters ({formatNumber(total)})
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => setPendingDelete({ mode: "lost" })}>
+                  <Trash2 className="h-4 w-4" /> Delete all Lost leads
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive"
+                  onClick={() => setPendingDelete({ mode: "all" })}
+                >
+                  <Trash2 className="h-4 w-4" /> Delete all leads
+                  {stats?.totalLeads != null ? ` (${formatNumber(stats.totalLeads)})` : ""}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {isAdmin && (
             <Button asChild>
@@ -579,6 +659,22 @@ function LeadsPage() {
                     <span className={`h-2 w-2 rounded-full ${s.dot}`} /> {s.label}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={search.source ?? ALL}
+              onValueChange={(v) =>
+                setSearch({ source: v === ALL ? undefined : (v as LeadsSearch["source"]) })
+              }
+            >
+              <SelectTrigger className="lg:w-36">
+                <SelectValue placeholder="Source" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All sources</SelectItem>
+                <SelectItem value="maps">Google Maps</SelectItem>
+                <SelectItem value="linkedin">LinkedIn</SelectItem>
+                <SelectItem value="other">Imported / manual</SelectItem>
               </SelectContent>
             </Select>
             {!!facets?.tags.length && (
@@ -799,6 +895,16 @@ function LeadsPage() {
             >
               Clear all filters
             </Button>
+            {isAdmin && total > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-destructive hover:text-destructive"
+                onClick={() => setPendingDelete({ mode: "filtered" })}
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Delete these {formatNumber(total)}
+              </Button>
+            )}
           </div>
         )}
       </Card>
@@ -851,6 +957,9 @@ function LeadsPage() {
           </Button>
           <Button size="sm" variant="outline" onClick={() => runEnrich({ ids: [...selected] })}>
             <Sparkles className="h-4 w-4" /> Check websites & ratings
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => runEnrich({ ids: [...selected] }, true)}>
+            <UserSearch className="h-4 w-4" /> Find CEO
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -970,8 +1079,12 @@ function LeadsPage() {
             </DropdownMenuContent>
           </DropdownMenu>
           {isAdmin && (
-            <Button size="sm" variant="destructive" onClick={() => setPendingDelete([...selected])}>
-              <Trash2 className="h-4 w-4" /> Delete
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={() => setPendingDelete({ mode: "ids", ids: [...selected] })}
+            >
+              <Trash2 className="h-4 w-4" /> Delete selected
             </Button>
           )}
           <Button
@@ -1042,7 +1155,14 @@ function LeadsPage() {
                       <div className="flex items-start justify-between gap-2">
                         <Link to="/leads/$id" params={{ id: l.id }} className="min-w-0">
                           <p className="font-medium leading-snug text-foreground">
-                            <PinnedMark pinned={l.pinned} /> {l.businessName}
+                            <PinnedMark pinned={l.pinned} /> {l.businessName}{" "}
+                            <LeadSourceLabel source={l.source} className="ml-1 align-middle" />
+                            {(l.source === "LinkedIn" || l.decisionMaker) && l.contactName && (
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {[l.contactName, l.contactRole].filter(Boolean).join(" · ")}{" "}
+                              <LinkedInProfileLink lead={l} />
+                            </span>
+                          )}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
                             {[l.category, l.city].filter(Boolean).join(" · ")}
@@ -1055,7 +1175,7 @@ function LeadsPage() {
                         </Link>
                         <LeadActions
                           lead={l}
-                          onDelete={isAdmin ? () => setPendingDelete([l.id]) : undefined}
+                          onDelete={isAdmin ? () => setPendingDelete({ mode: "ids", ids: [l.id] }) : undefined}
                           onUpdate={(patch, msg) => void quickUpdate(l.id, patch, msg)}
                         />
                       </div>
@@ -1156,7 +1276,14 @@ function LeadsPage() {
                         </TableCell>
                         <TableCell className={cellPad}>
                           <p className="font-medium text-foreground">
-                            <PinnedMark pinned={l.pinned} /> {l.businessName}
+                            <PinnedMark pinned={l.pinned} /> {l.businessName}{" "}
+                            <LeadSourceLabel source={l.source} className="ml-1 align-middle" />
+                            {(l.source === "LinkedIn" || l.decisionMaker) && l.contactName && (
+                            <span className="block text-xs font-normal text-muted-foreground">
+                              {[l.contactName, l.contactRole].filter(Boolean).join(" · ")}{" "}
+                              <LinkedInProfileLink lead={l} />
+                            </span>
+                          )}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {l.category}
@@ -1227,7 +1354,7 @@ function LeadsPage() {
                         <TableCell className={cellPad} onClick={(e) => e.stopPropagation()}>
                           <LeadActions
                             lead={l}
-                            onDelete={isAdmin ? () => setPendingDelete([l.id]) : undefined}
+                            onDelete={isAdmin ? () => setPendingDelete({ mode: "ids", ids: [l.id] }) : undefined}
                             onUpdate={(patch, msg) => void quickUpdate(l.id, patch, msg)}
                           />
                         </TableCell>
@@ -1292,11 +1419,25 @@ function LeadsPage() {
         open={!!pendingDelete}
         onOpenChange={(open) => !open && setPendingDelete(null)}
         title={
-          pendingDelete && pendingDelete.length > 1
-            ? `Delete ${pendingDelete.length} leads?`
-            : "Delete this lead?"
+          pendingDelete?.mode === "all"
+            ? "Delete every lead?"
+            : pendingDelete?.mode === "lost"
+              ? "Delete every Lost lead?"
+              : pendingDelete?.mode === "filtered"
+                ? `Delete ${formatNumber(total)} leads?`
+                : pendingDelete?.mode === "ids" && pendingDelete.ids.length > 1
+                  ? `Delete ${pendingDelete.ids.length} selected leads?`
+                  : "Delete this lead?"
         }
-        description="Deleted leads are removed with their activity history and tasks. A future search may collect them again."
+        description={
+          pendingDelete?.mode === "all"
+            ? `This permanently deletes ${stats?.totalLeads != null ? formatNumber(stats.totalLeads) : "every"} lead in the workspace, in every stage. Activity and tasks go with them. This cannot be undone.`
+            : pendingDelete?.mode === "lost"
+              ? "This deletes every lead in the Lost stage, on every page, even if other filters are on. Activity and tasks go with them. This cannot be undone."
+              : pendingDelete?.mode === "filtered"
+                ? `This deletes every lead matching “${scope}”, on every page, not only the rows you ticked. Activity and tasks go with them. This cannot be undone.`
+                : "Deleted leads are removed with their activity history and tasks. A future search may collect them again."
+        }
         confirmLabel="Delete"
         onConfirm={confirmDelete}
       />

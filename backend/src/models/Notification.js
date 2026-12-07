@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 const notificationSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-    // leads_assigned · campaign_shared · task_assigned · task_due · email_reply · search_done
+    // leads_assigned · campaign_shared · task_assigned · task_due · email_reply · email_sent · search_done
     type: { type: String, required: true },
     title: { type: String, required: true },
     body: { type: String, default: "" },
